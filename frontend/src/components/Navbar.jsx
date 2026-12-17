@@ -1,54 +1,34 @@
-import React, { useContext } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import React, { useContext, useEffect, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { UserContext } from "../context/UserContext.jsx";
+import { handleGetFestivalFunction } from "../api.js";
+import { formatDate } from "./EventCard.jsx";
+const links = {
+  participant: [["/participant", "Participant Dashboard"], ["/profile", "My Profile"]],
+  organizer: [["/organizer", "Organizer Dashboard"], ["/organizer/events", "Manage Events"]],
+  admin: [["/admin", "Admin Dashboard"], ["/admin/users", "Users"]],
+  judge: [["/profile", "My Profile"]],
+};
 export default function Navbar() {
   const { user, logout } = useContext(UserContext);
   const navigate = useNavigate();
-  function signOut() {
-    logout();
-    navigate("/");
-  }
+  const { pathname } = useLocation();
+  const [festival, setFestival] = useState(null);
+  useEffect(() => {
+    const load = () => handleGetFestivalFunction().then((r) => setFestival(r.data.festival)).catch(() => {});
+    load();
+    window.addEventListener("clock", load);
+    return () => window.removeEventListener("clock", load);
+  }, [pathname]);
+  const items = [["/", "Home"], ["/events", "Events"], ...(user ? links[user.role] : [["/login", "Sign In"], ["/register", "Register"]])];
   return (
-    <header className="topbar">
-      <Link to="/" className="brand">
-        <span className="brand-mark">
-          <i className="bi bi-cpu-fill"></i>
-        </span>
-        <span>
-          TECH<span className="brand-accent">FEST</span>
-          <small>UNIVERSITY FESTIVAL</small>
-        </span>
-      </Link>
-      <nav>
-        <Link to="/">Home</Link>
-        <Link to="/events">Events</Link>
-        {user && user.role === "participant" && (
-          <Link to="/participant">Dashboard</Link>
-        )}
-        {user && user.role === "organizer" && (
-          <Link to="/organizer">Dashboard</Link>
-        )}
-        {user && user.role === "admin" && <Link to="/admin">Admin</Link>}
-      </nav>
-      <div className="topbar-actions">
-        {user ? (
-          <>
-            <span className="nav-user">{user.name}</span>
-            <button className="btn btn-outline-soft btn-sm" onClick={signOut}>
-              Sign out
-            </button>
-          </>
-        ) : (
-          <>
-            <Link className="nav-signin" to="/login">
-              Sign in
-            </Link>
-            <Link className="btn btn-primary btn-sm" to="/register">
-              Create account <i className="bi bi-arrow-up-right"></i>
-            </Link>
-          </>
-        )}
+    <header className="nav">
+      <div className="nav-row">
+        <Link to="/" className="nav-brand">{festival?.title || "Technology Festival"}</Link>
+        <nav>{items.map(([to, label]) => <NavLink key={to} to={to} end>{label}</NavLink>)}
+          {user && <button onClick={() => { logout(); navigate("/"); }}>Sign Out</button>}</nav>
       </div>
+      {festival && <div className="clock">Festival clock <time>{formatDate(festival.clock)}</time> PKT</div>}
     </header>
   );
 }

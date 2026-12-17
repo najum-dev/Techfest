@@ -16,6 +16,9 @@ router.get("/", async (req, res, next) => {
     res.json({
       festival,
       publishedCount: events.length,
+      deadlines: events.filter((e) => +e.closingAt > +festival.clock)
+        .sort((a, b) => a.closingAt - b.closingAt || (a.code < b.code ? -1 : 1))
+        .slice(0, 3).map((e) => asPublicEvent(e, festival.clock)),
       events: events.map((event) => asPublicEvent(event, festival.clock)),
     });
   } catch (error) {
@@ -37,10 +40,15 @@ router.put("/", protect, allow("admin"), async (req, res, next) => {
         "Festival dates are locked after the first event is published.",
       );
     const nextClock = new Date(clock);
+    nextClock.setSeconds(0, 0);
     if (Number.isNaN(+nextClock))
       throw httpError(400, "Enter a valid clock value.");
     if (+nextClock < +festival.clock)
       throw httpError(400, "Festival clock cannot move backwards.");
+    const start = new Date(firstDate + "T00:00:00+05:00");
+    if (Number.isNaN(+start)) throw httpError(400, "Enter a valid first date.");
+    if (await Event.exists({ closingAt: { $gte: start } }))
+      throw httpError(409, "This date would invalidate existing events.");
     festival.title = title.trim();
     festival.firstDate = firstDate;
     festival.clock = nextClock;

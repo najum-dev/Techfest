@@ -5,17 +5,21 @@ import EventCard from "../components/EventCard.jsx";
 import { handleGetEventsFunction } from "../api.js";
 export default function Events() {
   const [params, setParams] = useSearchParams();
-  const [query, setQuery] = useState(params.get("q") || "");
-  const [format, setFormat] = useState(params.get("format") || "");
-  const [state, setState] = useState(params.get("state") || "");
-  const [sort, setSort] = useState(params.get("sort") || "default");
-  const [page, setPage] = useState(1);
+  const query = params.get("q") || "", format = params.get("format") || "", state = params.get("state") || "";
+  const sort = params.get("sort") || "default", page = Number(params.get("page")) || 1;
+  const update = (key, value) => setParams((old) => {
+    const next = new URLSearchParams(old);
+    if (key !== "page") next.delete("page");
+    value ? next.set(key, value) : next.delete(key);
+    return next;
+  }, { replace: true });
   const [data, setData] = useState({ events: [], total: 0, pages: 1 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setError("");
     handleGetEventsFunction({ q: query, format, state, sort, page })
       .then((res) => {
         if (active) setData(res.data);
@@ -31,18 +35,7 @@ export default function Events() {
       active = false;
     };
   }, [query, format, state, sort, page]);
-  function change(setter, value) {
-    setter(value);
-    setPage(1);
-  }
-  function clear() {
-    setQuery("");
-    setFormat("");
-    setState("");
-    setSort("default");
-    setPage(1);
-    setParams({});
-  }
+  const clear = () => setParams({});
   return (
     <>
       <Navbar />
@@ -50,7 +43,7 @@ export default function Events() {
         <div className="catalog-intro">
           <div className="eyebrow">DISCOVER THE PROGRAM</div>
           <h1>
-            Events & experiences<span>.</span>
+            Events
           </h1>
           <p>
             Find a workshop to build something new or a competition to put your
@@ -62,21 +55,23 @@ export default function Events() {
             <i className="bi bi-search"></i>
             <input
               value={query}
-              onChange={(e) => change(setQuery, e.target.value)}
-              placeholder="Search event title or code..."
+              onChange={(e) => update("q", e.target.value)}
+              aria-label="Title" placeholder="Search by title"
             />
           </div>
           <select
+            aria-label="Format"
             value={format}
-            onChange={(e) => change(setFormat, e.target.value)}
+            onChange={(e) => update("format", e.target.value)}
           >
             <option value="">All formats</option>
             <option>Workshop</option>
             <option>Competition</option>
           </select>
           <select
+            aria-label="State"
             value={state}
-            onChange={(e) => change(setState, e.target.value)}
+            onChange={(e) => update("state", e.target.value)}
           >
             <option value="">All states</option>
             <option>Open</option>
@@ -84,8 +79,9 @@ export default function Events() {
             <option>Closed</option>
           </select>
           <select
+            aria-label="Sort"
             value={sort}
-            onChange={(e) => change(setSort, e.target.value)}
+            onChange={(e) => update("sort", e.target.value)}
           >
             <option value="default">Recommended order</option>
             <option value="feeAsc">Fee: low to high</option>
@@ -94,7 +90,7 @@ export default function Events() {
             <option value="closingDesc">Closing: latest</option>
           </select>
           <button className="btn btn-outline-soft" onClick={clear}>
-            Clear filters
+            Clear Filters
           </button>
         </div>
         <div className="results-line">
@@ -121,7 +117,7 @@ export default function Events() {
             <h3>No matching events</h3>
             <p>Try changing your search or filters.</p>
             <button className="btn btn-primary" onClick={clear}>
-              Clear filters
+              Clear Filters
             </button>
           </div>
         )}
@@ -130,7 +126,7 @@ export default function Events() {
             <button
               className="btn btn-outline-soft"
               disabled={page === 1}
-              onClick={() => setPage(page - 1)}
+              onClick={() => update("page", page - 1)}
             >
               Previous
             </button>
@@ -140,7 +136,7 @@ export default function Events() {
             <button
               className="btn btn-outline-soft"
               disabled={page === data.pages}
-              onClick={() => setPage(page + 1)}
+              onClick={() => update("page", page + 1)}
             >
               Next
             </button>

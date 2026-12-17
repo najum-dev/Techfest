@@ -30,7 +30,7 @@ export default function EventCard({ event }) {
       <div className="event-meta">
         <span>
           <i className="bi bi-calendar3"></i>
-          {formatDate(event.openingAt)}
+          Closes {formatDate(event.closingAt)}
         </span>
         <span>
           <i className="bi bi-people"></i>

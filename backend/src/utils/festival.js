@@ -24,19 +24,11 @@ export function asPublicEvent(event, clock) {
   };
 }
 export function validateEventDates(openingAt, closingAt, festival) {
-  const open = new Date(openingAt),
-    close = new Date(closingAt);
-  if (Number.isNaN(+open) || Number.isNaN(+close))
-    throw httpError(400, "Enter valid opening and closing date-times.");
-  if (+open >= +close)
-    throw httpError(400, "Opening must be earlier than closing.");
-  const start = new Date(festival.firstDate + "T00:00:00+05:00");
-  const end = new Date(festival.firstDate + "T23:59:59.999+05:00");
-  if (+open < +start || +close > +end)
-    throw httpError(
-      400,
-      "Event schedule must fall on the first festival date under the stated closing-time cutoff.",
-    );
+  const open = new Date(openingAt), close = new Date(closingAt);
+  if (Number.isNaN(+open) || Number.isNaN(+close)) throw httpError(400, "Enter valid opening and closing date-times.");
+  open.setSeconds(0, 0); close.setSeconds(0, 0);
+  if (+open >= +close) throw httpError(400, "Opening must be earlier than closing.");
+  if (+close >= +new Date(festival.firstDate + "T00:00:00+05:00")) throw httpError(400, "Closing must be before 00:00 on the first festival date.");
   return { open, close };
 }
 export async function assertWorkshopLimit(candidate, excludeId = null) {

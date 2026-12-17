@@ -15,8 +15,7 @@ function validateBody(body, festival) {
     throw httpError(400, "Title and description are required.");
   if (!["Workshop", "Competition"].includes(body.format))
     throw httpError(400, "Format must be Workshop or Competition.");
-  const capacity = Number(body.capacity),
-    fee = Number(body.fee);
+  const { capacity, fee } = body;
   if (!Number.isInteger(capacity) || capacity < 1 || capacity > 20)
     throw httpError(400, "Capacity must be a whole number from 1 to 20.");
   if (!Number.isInteger(fee) || fee < 0 || fee > 6500)
@@ -43,12 +42,13 @@ router.get("/", optionalAuth, async (req, res, next) => {
   try {
     const festival = await getFestival();
     const {
-      q = "",
+      q: rawQ = "",
       format = "",
       state = "",
       sort = "default",
       page = "1",
     } = req.query;
+    const q = String(rawQ);
     const filter = {};
     if (req.user?.role === "admin") {
     } else if (req.user?.role === "organizer")
@@ -61,8 +61,7 @@ router.get("/", optionalAuth, async (req, res, next) => {
       const query = q.trim().toLowerCase();
       rows = rows.filter(
         (event) =>
-          event.title.toLowerCase().includes(query) ||
-          event.code.toLowerCase().includes(query),
+          event.title.toLowerCase().includes(query),
       );
     }
     if (state) rows = rows.filter((event) => event.state === state);
@@ -139,8 +138,7 @@ router.post("/", protect, allow("organizer"), async (req, res, next) => {
     const festival = await getFestival();
     const body = validateBody(req.body, festival);
     const code = String(req.body.code || "")
-      .trim()
-      .toUpperCase();
+      .trim();
     if (!/^[A-Z0-9]+$/.test(code))
       throw httpError(
         400,
@@ -168,9 +166,13 @@ router.put("/:id", protect, allow("organizer"), async (req, res, next) => {
       throw httpError(403, "Only the event owner can edit this event.");
     const state = eventState(event, festival.clock);
     let patch = {};
+    if (req.body.code !== undefined && req.body.code !== event.code) throw httpError(409, "Event code cannot be changed.");
     if (event.published && state !== "Upcoming") {
       if (!req.body.title?.trim() || !req.body.description?.trim())
         throw httpError(400, "Title and description are required.");
+      const changed = ["format", "capacity", "fee", "openingAt", "closingAt"].some((key) =>
+        req.body[key] !== undefined && (key.endsWith("At") ? +new Date(req.body[key]) !== +event[key] : req.body[key] !== event[key]));
+      if (changed) throw httpError(409, "After opening, only title and description can be edited.");
       patch = {
         title: req.body.title.trim(),
         description: req.body.description.trim(),

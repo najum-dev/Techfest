@@ -1,5 +1,6 @@
 import React, { useContext, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import Navbar from "../components/Navbar.jsx";
 import { useForm } from "react-hook-form";
 import { UserContext } from "../context/UserContext.jsx";
 import { handleMyLoginFunction } from "../api.js";
@@ -28,7 +29,7 @@ export default function Login() {
             ? "/organizer"
             : role === "participant"
               ? "/participant"
-              : "/",
+              : "/profile",
       );
     } catch (error) {
       setLoginError(error.response?.data?.message || "Unable to sign in.");
@@ -37,24 +38,11 @@ export default function Login() {
     }
   }
   return (
+    <><Navbar />
     <main className="auth-page">
       <section className="auth-panel">
-        <Link to="/" className="brand">
-          <span className="brand-mark">
-            <i className="bi bi-cpu-fill"></i>
-          </span>
-          <span>
-            TECH<span className="brand-accent">FEST</span>
-            <small>UNIVERSITY FESTIVAL</small>
-          </span>
-        </Link>
         <div className="auth-heading">
-          <div className="eyebrow">WELCOME BACK</div>
-          <h1>
-            Sign in to
-            <br />
-            your account.
-          </h1>
+          <h1>Sign In</h1>
           <p>Access your festival workspace and event information.</p>
         </div>
         <form
@@ -96,7 +84,7 @@ export default function Login() {
             className="btn btn-primary btn-lg w-100"
             disabled={submitting}
           >
-            {submitting ? "Signing in..." : "Sign in"}{" "}
+            {submitting ? "Signing in..." : "Sign In"}{" "}
             <i className="bi bi-arrow-right"></i>
           </button>
         </form>
@@ -133,6 +121,6 @@ export default function Login() {
           </div>
         </div>
       </aside>
-    </main>
+    </main></>
   );
 }

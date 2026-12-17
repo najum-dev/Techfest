@@ -9,10 +9,11 @@ router.get("/", protect, allow("admin"), async (req, res, next) => {
     const { q = "", role = "" } = req.query;
     const filter = {};
     if (role) filter.role = role;
-    if (q.trim())
+    const term = String(q).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (term)
       filter.$or = [
-        { name: { $regex: q.trim(), $options: "i" } },
-        { email: { $regex: q.trim(), $options: "i" } },
+        { name: { $regex: term, $options: "i" } },
+        { email: { $regex: term, $options: "i" } },
       ];
     const users = await User.find(filter)
       .sort({ createdAt: -1 })

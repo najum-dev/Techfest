@@ -27,6 +27,7 @@ export default function EventDetails() {
         <Link to="/events" className="back-link">
           <i className="bi bi-arrow-left"></i> Back to events
         </Link>
+        <h1>Event Details</h1>
         {error ? (
           <div className="alert alert-warning mt-4">{error}</div>
         ) : !event ? (
@@ -41,7 +42,7 @@ export default function EventDetails() {
                 <span>{event.format}</span>
                 <span>{event.code}</span>
               </div>
-              <h1>{event.title}</h1>
+              <h2>{event.title}</h2>
               <p className="detail-description">{event.description}</p>
               <div className="detail-facts">
                 <div>

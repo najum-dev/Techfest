@@ -4,6 +4,8 @@ import bcrypt from "bcryptjs";
 import User from "./models/User.js";
 import Festival from "./models/Festival.js";
 import Event from "./models/Event.js";
+for (const key of ["ADMIN_PASSWORD", "SEED_PASSWORD"])
+  if (!process.env[key]) throw new Error(key + " is required");
 await mongoose.connect(process.env.MONGODB_URI);
 await Promise.all([
   User.deleteMany({}),
@@ -16,25 +18,25 @@ const admin = await User.create({
   email: (process.env.ADMIN_EMAIL || "admin@festival.test")
     .trim()
     .toLowerCase(),
-  password: await hash(process.env.ADMIN_PASSWORD || "ChangeThisAdmin123!"),
+  password: await hash(process.env.ADMIN_PASSWORD ),
   role: "admin",
 });
 const org1 = await User.create({
   name: "Ayesha Khan",
   email: "ayesha.organizer@festival.test",
-  password: await hash("Organizer123!"),
+  password: await hash(process.env.SEED_PASSWORD),
   role: "organizer",
 });
 const org2 = await User.create({
   name: "Hamza Ali",
   email: "hamza.organizer@festival.test",
-  password: await hash("Organizer123!"),
+  password: await hash(process.env.SEED_PASSWORD),
   role: "organizer",
 });
 await User.create({
   name: "Demo Participant",
   email: "participant@festival.test",
-  password: await hash("Participant123!"),
+  password: await hash(process.env.SEED_PASSWORD),
   role: "participant",
   university: "Example University",
   division: "A",
@@ -42,104 +44,28 @@ await User.create({
 await User.create({
   name: "Demo Judge",
   email: "judge@festival.test",
-  password: await hash("Judge123!"),
+  password: await hash(process.env.SEED_PASSWORD),
   role: "judge",
 });
 const firstDate = "2027-01-15";
-const clock = new Date("2027-01-08T09:00:00+05:00");
+const clock = new Date("2027-01-05T09:00:00+05:00");
 await Festival.create({
   title: "University Technology Festival",
   profileId: "UTF-P31-2027",
   firstDate,
   clock,
-  datesLocked: false,
+  datesLocked: true,
 });
-const at = (time) => new Date("2027-01-15T" + time + ":00+05:00");
+const at = (d) => new Date(`2027-01-${d}:00+05:00`);
 const sample = [
-  [
-    "AIW101",
-    "Applied AI Workshop",
-    "A practical introduction to building useful AI applications.",
-    "Workshop",
-    18,
-    1500,
-    "09:00",
-    "11:00",
-    org1,
-    true,
-  ],
-  [
-    "ROB102",
-    "Robotics Lab",
-    "Build and test a small autonomous robotics prototype.",
-    "Workshop",
-    16,
-    1500,
-    "10:00",
-    "12:00",
-    org2,
-    true,
-  ],
-  [
-    "WEB103",
-    "Modern Web Sprint",
-    "A hands-on workshop on modern web application foundations.",
-    "Workshop",
-    20,
-    2500,
-    "13:00",
-    "15:00",
-    org1,
-    true,
-  ],
-  [
-    "CYB201",
-    "Cybersecurity Challenge",
-    "A competition focused on practical security problem solving.",
-    "Competition",
-    12,
-    1000,
-    "08:00",
-    "10:00",
-    org2,
-    true,
-  ],
-  [
-    "DAT202",
-    "Data Science Showcase",
-    "Present data-driven solutions to a practical challenge.",
-    "Competition",
-    10,
-    2000,
-    "14:00",
-    "16:00",
-    org1,
-    true,
-  ],
-  [
-    "UX301",
-    "Human-Centred Design",
-    "Explore user research, prototyping and usability testing.",
-    "Workshop",
-    15,
-    0,
-    "16:00",
-    "18:00",
-    org2,
-    true,
-  ],
-  [
-    "IOT302",
-    "Internet of Things Demo",
-    "Design an IoT concept and demonstrate a working model.",
-    "Competition",
-    8,
-    3000,
-    "18:00",
-    "20:00",
-    org1,
-    false,
-  ],
+  ["AIW101", "Applied AI Workshop", "Build a small AI application from scratch.", "Workshop", 18, 1500, "02T09:00", "08T17:00", org1, true],
+  ["ROB102", "Robotics Lab", "Build and test an autonomous robot.", "Workshop", 16, 1500, "03T09:00", "09T17:00", org2, true],
+  ["CYB201", "Cybersecurity Challenge", "Solve practical security problems as a team.", "Competition", 12, 1000, "01T09:00", "04T17:00", org2, true],
+  ["WEB103", "Modern Web Sprint", "Ship a web application in one session.", "Workshop", 20, 2500, "01T10:00", "03T17:00", org1, true],
+  ["DAT202", "Data Science Showcase", "Present a data-driven solution.", "Competition", 10, 2000, "06T09:00", "12T17:00", org1, true],
+  ["UX301", "Human-Centred Design", "Practise user research and usability testing.", "Workshop", 15, 0, "07T09:00", "13T17:00", org2, true],
+  ["IOT302", "Internet of Things Demo", "Demonstrate a working IoT model.", "Competition", 8, 3000, "08T09:00", "14T17:00", org1, true],
+  ["GAME401", "Game Jam", "Design and present a playable game.", "Competition", 20, 500, "09T09:00", "14T18:00", org2, false],
 ];
 for (const [
   code,
@@ -165,14 +91,5 @@ for (const [
     owner: owner._id,
     published,
   });
-console.log(
-  "\nSeed completed. Admin:",
-  admin.email,
-  "/",
-  process.env.ADMIN_PASSWORD || "ChangeThisAdmin123!",
-);
-console.log("Organizer 1: ayesha.organizer@festival.test / Organizer123!");
-console.log("Organizer 2: hamza.organizer@festival.test / Organizer123!");
-console.log("Participant: participant@festival.test / Participant123!");
-console.log("Judge: judge@festival.test / Judge123!\n");
+console.log("Seed completed. Admin:", admin.email);
 await mongoose.disconnect();

@@ -25,6 +25,7 @@ export default function ManageEvents() {
   const [events, setEvents] = useState([]);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [search, setSearch] = useState("");
   const [editing, setEditing] = useState(null);
   const {
     register,
@@ -95,7 +96,7 @@ export default function ManageEvents() {
     <DashboardLayout
       role="organizer"
       user={user}
-      title="Manage events"
+      title="Manage Events"
       subtitle="Create drafts and manage publication for events you own."
     >
       <div className="manage-layout">
@@ -188,8 +189,8 @@ export default function ManageEvents() {
                 {isSubmitting
                   ? "Saving..."
                   : editing
-                    ? "Save changes"
-                    : "Create draft"}
+                    ? "Save"
+                    : "Create Event"}
               </button>
             </div>
           </form>
@@ -209,6 +210,8 @@ export default function ManageEvents() {
               No events yet. Create your first draft.
             </div>
           ) : (
+            <>
+              <input className="form-control mb-3" aria-label="Title or code" placeholder="Search by title or code" value={search} onChange={(e) => setSearch(e.target.value)} />
             <div className="table-responsive">
               <table className="data-table">
                 <thead>
@@ -221,7 +224,7 @@ export default function ManageEvents() {
                   </tr>
                 </thead>
                 <tbody>
-                  {events.map((event) => (
+                  {events.filter((e) => `${e.title} ${e.code}`.toLowerCase().includes(search.trim().toLowerCase())).map((event) => (
                     <tr key={event._id}>
                       <td>
                         <strong>{event.title}</strong>
@@ -237,7 +240,7 @@ export default function ManageEvents() {
                         </span>
                       </td>
                       <td>{event.fee === 0 ? "Free" : `PKR ${event.fee}`}</td>
-                      <td>{formatDate(event.openingAt)}</td>
+                      <td>{formatDate(event.openingAt)} to {formatDate(event.closingAt)}</td>
                       <td>
                         <div className="table-actions">
                           <button onClick={() => startEdit(event)} title="Edit">
@@ -248,14 +251,14 @@ export default function ManageEvents() {
                               onClick={() => action(event._id, "publish")}
                               title="Publish"
                             >
-                              <i className="bi bi-send"></i>
+                              Publish
                             </button>
                           ) : event.state === "Upcoming" ? (
                             <button
                               onClick={() => action(event._id, "unpublish")}
                               title="Unpublish"
                             >
-                              <i className="bi bi-eye-slash"></i>
+                              Unpublish
                             </button>
                           ) : (
                             <span className="muted">—</span>
@@ -267,6 +270,7 @@ export default function ManageEvents() {
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </section>
       </div>

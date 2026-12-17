@@ -30,7 +30,7 @@ const router = createBrowserRouter([
   {
     path: "/profile",
     element: (
-      <ProtectedRoute allow={["participant"]}>
+      <ProtectedRoute allow={["participant", "judge"]}>
         <Profile />
       </ProtectedRoute>
     ),

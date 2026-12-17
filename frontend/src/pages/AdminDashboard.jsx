@@ -69,6 +69,7 @@ export default function AdminDashboard() {
         clock: new Date(data.clock + ":00+05:00").toISOString(),
       });
       setFestival(res.data.festival);
+      window.dispatchEvent(new Event("clock"));
       setMessage("Festival settings and clock updated.");
     } catch (err) {
       setError(err.response?.data?.message || "Unable to update festival.");
@@ -90,7 +91,7 @@ export default function AdminDashboard() {
     <DashboardLayout
       role="admin"
       user={user}
-      title="Festival overview"
+      title="Admin Dashboard"
       subtitle="A live view of festival activity, users and configuration."
     >
       <div className="stat-grid four">
@@ -252,7 +253,7 @@ export default function AdminDashboard() {
                 computer clock.
               </small>
               <button className="btn btn-primary" disabled={isSubmitting}>
-                {isSubmitting ? "Saving..." : "Save festival settings"}
+                {isSubmitting ? "Saving..." : "Advance Clock"}
               </button>
             </form>
           )}

@@ -9,6 +9,7 @@ import authRoutes from "./routes/auth.js";
 import festivalRoutes from "./routes/festival.js";
 import eventRoutes from "./routes/events.js";
 import userRoutes from "./routes/users.js";
+import lock from "./middleware/lock.js";
 const app = express();
 const required = ["MONGODB_URI", "JWT_SECRET"];
 for (const key of required) {
@@ -30,6 +31,7 @@ app.use("/api/auth/login", rateLimit({ windowMs: 15 * 60 * 1000, max: 30 }));
 app.get("/api/health", (req, res) =>
   res.json({ ok: true, service: "university-tech-festival-api" }),
 );
+app.use(["/api/events", "/api/festival"], lock);
 app.use("/api/auth", authRoutes);
 app.use("/api/festival", festivalRoutes);
 app.use("/api/events", eventRoutes);
@@ -37,6 +39,7 @@ app.use("/api/users", userRoutes);
 app.use((req, res) => res.status(404).json({ message: "Route not found." }));
 app.use((error, req, res, next) => {
   console.error(error);
+  if (error.name === "CastError") return res.status(404).json({ message: "Record not found." });
   res
     .status(error.status || 500)
     .json({ message: error.message || "Unexpected server error." });

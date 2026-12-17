@@ -43,7 +43,7 @@ export default function Users() {
     <DashboardLayout
       role="admin"
       user={user}
-      title="User management"
+      title="Users"
       subtitle="Create organizer and judge accounts and review registered users."
     >
       <div className="users-layout">
@@ -78,7 +78,7 @@ export default function Users() {
               <option value="judge">Judge</option>
             </select>
             <button className="btn btn-primary" disabled={isSubmitting}>
-              {isSubmitting ? "Creating..." : "Create account"}
+              {isSubmitting ? "Creating..." : "Create User"}
             </button>
             {error && <div className="alert alert-danger">{error}</div>}
             {message && <div className="alert alert-success">{message}</div>}
@@ -94,11 +94,11 @@ export default function Users() {
           </div>
           <div className="users-filter">
             <input
-              placeholder="Search users..."
+              aria-label="Name or email" placeholder="Search by name or email"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-            <select value={role} onChange={(e) => setRole(e.target.value)}>
+            <select aria-label="Role" value={role} onChange={(e) => setRole(e.target.value)}>
               <option value="">All roles</option>
               <option value="participant">Participant</option>
               <option value="organizer">Organizer</option>

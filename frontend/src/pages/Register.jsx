@@ -31,15 +31,13 @@ export default function Register() {
       <main className="register-page">
         <div className="register-card">
           <div className="eyebrow">JOIN THE FESTIVAL</div>
-          <h1>
-            Create your account<span>.</span>
-          </h1>
+          <h1>Register</h1>
           <p>
             Participant registration is open to university community members.
           </p>
           <form className="form-grid" onSubmit={handleSubmit(submit)}>
             <div className="field-full">
-              <label>Full name</label>
+              <label>Name</label>
               <input
                 placeholder="Your full name"
                 {...register("name", { required: "Name is required" })}
@@ -49,7 +47,7 @@ export default function Register() {
               )}
             </div>
             <div className="field-full">
-              <label>Email address</label>
+              <label>Email</label>
               <input
                 type="email"
                 placeholder="you@university.edu"
@@ -60,7 +58,7 @@ export default function Register() {
               )}
             </div>
             <div>
-              <label>University / institution</label>
+              <label>University</label>
               <input
                 placeholder="Institution name"
                 {...register("university", {
@@ -74,7 +72,7 @@ export default function Register() {
               )}
             </div>
             <div>
-              <label>Division</label>
+              <label>Academic division</label>
               <select {...register("division", { required: true })}>
                 <option value="A">Division A</option>
                 <option value="B">Division B</option>
@@ -108,7 +106,7 @@ export default function Register() {
               >
                 {isSubmitting
                   ? "Creating account..."
-                  : "Create participant account"}{" "}
+                  : "Register"}{" "}
                 <i className="bi bi-arrow-right"></i>
               </button>
             </div>

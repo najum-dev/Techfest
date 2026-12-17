@@ -33,7 +33,7 @@ export default function Profile() {
     <DashboardLayout
       role="participant"
       user={user}
-      title="My profile"
+      title="My Profile"
       subtitle="Update the personal details allowed by the festival portal."
     >
       <div className="settings-card">
@@ -42,10 +42,10 @@ export default function Profile() {
           <div>
             <h3>{user?.name}</h3>
             <p>{user?.email}</p>
-            <span className="role-chip">Participant</span>
+            <span className="role-chip">{user?.role}</span>
           </div>
         </div>
-        <form className="profile-form" onSubmit={handleSubmit(submit)}>
+        {user?.role === "participant" && <form className="profile-form" onSubmit={handleSubmit(submit)}>
           <div>
             <label>Full name</label>
             <input {...register("name", { required: true })} />
@@ -67,9 +67,9 @@ export default function Profile() {
           {message && <div className="alert alert-success">{message}</div>}
           {error && <div className="alert alert-danger">{error}</div>}
           <button className="btn btn-primary" disabled={isSubmitting}>
-            Save changes
+            Save
           </button>
-        </form>
+        </form>}
       </div>
     </DashboardLayout>
   );

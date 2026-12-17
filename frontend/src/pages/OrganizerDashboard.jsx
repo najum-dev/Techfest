@@ -44,7 +44,7 @@ export default function OrganizerDashboard() {
     <DashboardLayout
       role="organizer"
       user={user}
-      title="Organizer overview"
+      title="Organizer Dashboard"
       subtitle="Monitor your events and manage the festival program."
     >
       <div className="dashboard-actions">
