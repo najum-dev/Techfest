@@ -31,7 +31,7 @@ export default function Profile() {
   }
   return (
     <DashboardLayout
-      role="participant"
+      role={user?.role}
       user={user}
       title="My Profile"
       subtitle="Update the personal details allowed by the festival portal."

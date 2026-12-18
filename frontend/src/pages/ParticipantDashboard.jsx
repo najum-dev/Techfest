@@ -12,7 +12,7 @@ export default function ParticipantDashboard() {
       .sort((a, b) => new Date(a.closingAt) - new Date(b.closingAt) || (a.code < b.code ? -1 : 1)))).catch(() => {});
   }, []);
   return (
-    <DashboardLayout title="Participant Dashboard" subtitle={`${user.name}, ${user.university}, Division ${user.division}, ${user.email}`}>
+    <DashboardLayout role="participant" user={user} title="Participant Dashboard" subtitle={`${user.name}, ${user.university}, Division ${user.division}, ${user.email}`}>
       <h2>Open events</h2>
       {!events.length && <p>No events are open now.</p>}
       <div className="event-grid">{events.map((e) => <EventCard key={e._id} event={e} />)}</div>
