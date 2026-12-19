@@ -8,14 +8,21 @@ import httpError from "../utils/httpError.js";
 
 const LIMIT = 3, ACTIVE = ["Confirmed", "Waiting"];
 const router = express.Router();
-const h = (fn) => (req, res, next) => fn(req, res).catch((e) => next(e.code === 11000 ? httpError(409, "An active entry already exists.") : e));
+let tail = Promise.resolve();
+const serial = (fn) => { const run = tail.then(fn); tail = run.catch(() => {}); return run; };
+const h = (fn) => (req, res, next) =>
+  (req.method === "GET" ? fn(req, res) : serial(() => fn(req, res)))
+    .catch((e) => next(e.code === 11000 ? httpError(409, "An active entry already exists.") : e));
 const same = (a, b) => String(a) === String(b);
 const used = (user) => Entry.countDocuments({ members: user, status: "Confirmed" });
 const names = "name email division";
+const rank = (d) => ({ A: 0, B: 1, C: 2 }[d] ?? 3);
+const byQueue = (a, b) => rank(a.division) - rank(b.division) || a.seq - b.seq;
+const byEvent = (a, b) => a.capacity - b.capacity || (a.code < b.code ? -1 : a.code > b.code ? 1 : 0);
 
 async function notify(users, data) {
   const f = await getFestival();
-  const unique = [...new Set(users.map(String))];
+  const unique = [...new Set(users.map((u) => String(u._id || u)))];
   if (unique.length) await Notice.insertMany(unique.map((user) => ({ user, createdAt: f.clock, ...data })));
 }
 async function openEvent(id) {
@@ -26,7 +33,7 @@ async function openEvent(id) {
 }
 const blockers = async (entry) => {
   const out = [];
-  for (const m of entry.members) if ((await used(m)) >= LIMIT) out.push(m);
+  for (const m of entry.members) if ((await used(m._id || m)) >= LIMIT) out.push(m._id || m);
   return out;
 };
 
@@ -56,26 +63,18 @@ async function settle() {
     const picks = [];
     for (const e of events) {
       if ((await Entry.countDocuments({ event: e._id, status: "Confirmed" })) >= e.capacity) continue;
-      for (const w of await Entry.find({ event: e._id, status: "Waiting" })) {
-        const wblocked = await blockers(w);
-        if (wblocked.length) continue;
+      const waiting = (await Entry.find({ event: e._id, status: "Waiting" })).sort(byQueue);
+      for (const w of waiting) {
+        if ((await blockers(w)).length) continue;
         picks.push({ e, w });
         break;
       }
     }
     if (!picks.length) return;
-    picks.sort((a, b) => a.e.capacity - b.e.capacity || a.e.code.localeCompare(b.e.code));
-    const { e, w } = picks[0];
-    const eligible = await Entry.find({ event: w._id, status: "Waiting" });
-    const eligibleSorted = eligible.sort((a, b) => (a.division || "").localeCompare(b.division || "") || a.seq - b.seq);
-    let chosen = null;
-    for (const ew of eligibleSorted) {
-      const ewblocked = await blockers(ew);
-      if (ewblocked.length === 0) { chosen = ew; break; }
-    }
-    if (!chosen) { continue; }
-    chosen.status = "Confirmed"; chosen.confirmedAt = f.clock; await chosen.save();
-    await notify(chosen.members, { action: "Promoted from waiting list", eventCode: chosen.eventCode, teamName: chosen.teamName, entryId: String(chosen._id) });
+    picks.sort((a, b) => byEvent(a.e, b.e));
+    const { w } = picks[0];
+    w.status = "Confirmed"; w.confirmedAt = f.clock; await w.save();
+    await notify(w.members, { action: "Promoted from waiting list", eventCode: w.eventCode, teamName: w.teamName, entryId: String(w._id) });
   }
 }
 
@@ -153,8 +152,7 @@ router.post("/teams/:id/invitations", protect, allow("participant"), h(async (re
   const invitation = await Invitation.create({ team: team._id, teamName: team.name, event: team.event, eventCode: team.eventCode, sender: req.user._id, recipient: to._id, createdAt: f.clock });
   await notify([to._id], { action: "Invitation received", eventCode: team.eventCode, teamName: team.name, actor: req.user.name });
   res.status(201).json({ invitation, message: "Invitation sent." });
-});
-
+}));
 async function pendingInvite(req) {
   const inv = await Invitation.findById(req.params.id);
   if (!inv) throw httpError(404, "Invitation not found.");
@@ -260,7 +258,8 @@ router.get("/me", protect, allow("participant"), h(async (req, res) => {
       isCaptain: same(t.captain._id, u), entryStatus: last?.status || "Not entered", entryId: ACTIVE.includes(last?.status) ? last._id : null,
       outstanding: await Invitation.find({ team: t._id, status: "Pending" }).populate("recipient", names) });
   }
-  res.json({ clock: f.clock, allowance: { used: await used(u), limit: LIMIT, remaining: LIMIT - (await used(u)) }, events, entries, teams: teamViews,
+  const usedNow = await used(u);
+  res.json({ clock: f.clock, allowance: { used: usedNow, limit: LIMIT, remaining: LIMIT - usedNow }, events, entries, teams: teamViews,
     received: invs.filter((i) => same(i.recipient._id, u)), sent: invs.filter((i) => same(i.sender._id, u)) });
 }));
 
@@ -297,8 +296,8 @@ router.get("/organizer/events/:id", protect, allow("organizer"), h(async (req, r
     rows.push({ ...e.toObject(), blockedBy: e.members.filter((m) => blocking.includes(String(m._id))).map((m) => m.name) });
   }
   const confirmed = rows.filter((r) => r.status === "Confirmed").length;
-  const claims = rows.filter((r) => r.status === "Waiting").sort((a, b) => a.division.localeCompare(b.division) || a.seq - b.seq);
+  const claims = rows.filter((r) => r.status === "Waiting").sort(byQueue);
   res.json({ event: { code: event.code, title: event.title, state: eventState(event, f.clock), capacity: event.capacity },
     occupancy: confirmed, vacancies: event.capacity - confirmed, queueSize: claims.length, claims, entries: rows });
-});
+}));
 export default router;
