@@ -1,5 +1,5 @@
 {
   "name":"university-technology-festival","private":true,"version":"1.0.0","workspaces":["backend","frontend"],
-  "scripts":{"dev":"concurrently \"npm run dev -w backend\" \"npm run dev -w frontend\"","build":"npm run build -w frontend","seed":"npm run seed -w backend"},
+  "scripts":{"dev":"concurrently \"npm run dev -w backend\" \"npm run dev -w frontend\"","build":"npm run build -w frontend","seed":"npm run seed -w backend","test":"npm run test -w backend"},
   "devDependencies":{"concurrently":"^9.1.2"}
 }

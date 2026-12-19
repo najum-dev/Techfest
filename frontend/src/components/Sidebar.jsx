@@ -4,8 +4,8 @@ import { UserContext } from "../context/UserContext.jsx";
 import { Logo } from "./Navbar.jsx";
 const menus = {
   admin: [["Admin Dashboard", "/admin", "bi-speedometer2"], ["Users", "/admin/users", "bi-people"]],
-  organizer: [["Organizer Dashboard", "/organizer", "bi-speedometer2"], ["Manage Events", "/organizer/events", "bi-calendar-event"]],
-  participant: [["Participant Dashboard", "/participant", "bi-speedometer2"], ["My Profile", "/profile", "bi-person"]],
+  organizer: [["Organizer Dashboard", "/organizer", "bi-speedometer2"], ["Manage Events", "/organizer/events", "bi-calendar-event"], ["Registrations", "/organizer/registrations", "bi-clipboard-check"]],
+  participant: [["Participant Dashboard", "/participant", "bi-speedometer2"], ["Registrations", "/participant/registrations", "bi-ticket-detailed"], ["Teams", "/participant/teams", "bi-people"], ["Notices", "/participant/notices", "bi-bell"], ["My Profile", "/profile", "bi-person"]],
   judge: [["My Profile", "/profile", "bi-person-badge"]],
 };
 export default function Sidebar({ role = "participant", user }) {

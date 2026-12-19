@@ -13,10 +13,19 @@ import OrganizerDashboard from "./pages/OrganizerDashboard.jsx";
 import ManageEvents from "./pages/ManageEvents.jsx";
 import AdminDashboard from "./pages/AdminDashboard.jsx";
 import Users from "./pages/Users.jsx";
+import Registrations from "./pages/Registrations.jsx";
+import Teams from "./pages/Teams.jsx";
+import Notices from "./pages/Notices.jsx";
+import OrganizerRegistrations from "./pages/OrganizerRegistrations.jsx";
+const page = (role, element) => <ProtectedRoute allow={[role]}>{element}</ProtectedRoute>;
 const router = createBrowserRouter([
   { path: "/", element: <Home /> },
   { path: "/events", element: <Events /> },
   { path: "/events/:id", element: <EventDetails /> },
+  { path: "/participant/registrations", element: page("participant", <Registrations />) },
+  { path: "/participant/teams", element: page("participant", <Teams />) },
+  { path: "/participant/notices", element: page("participant", <Notices />) },
+  { path: "/organizer/registrations", element: page("organizer", <OrganizerRegistrations />) },
   { path: "/login", element: <Login /> },
   { path: "/register", element: <Register /> },
   {

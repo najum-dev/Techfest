@@ -36,6 +36,24 @@ export default function EventCard({ event }) {
           <i className="bi bi-people"></i>
           {event.capacity} entries
         </span>
+        {event.vacancies !== undefined && (
+          <span>
+            <i className="bi bi-ticket-detailed"></i>
+            {event.vacancies} vacancies
+          </span>
+        )}
+        {event.queueSize !== undefined && (
+          <span>
+            <i className="bi bi-hourglass-split"></i>
+            Queue {event.queueSize}
+          </span>
+        )}
+        {event.myStatus && (
+          <span>
+            <i className="bi bi-person-check"></i>
+            My status: {event.myStatus}
+          </span>
+        )}
       </div>
       <div className="event-card-bottom">
         <strong>

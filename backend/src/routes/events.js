@@ -1,6 +1,8 @@
 import { Router } from "express";
 import Event from "../models/Event.js";
+import { Entry } from "../models/Registration.js";
 import { protect, allow, optionalAuth } from "../middleware/auth.js";
+import { processClosings } from "./registration.js";
 import {
   getFestival,
   asPublicEvent,
@@ -10,6 +12,50 @@ import {
 } from "../utils/festival.js";
 import httpError from "../utils/httpError.js";
 const router = Router();
+async function attachEntryInfo(rows, user) {
+  if (!rows.length) return rows;
+  const ids = rows.map((row) => row._id);
+  const participant = user?.role === "participant" ? user._id : null;
+  const [confirmed, waiting, mine] = await Promise.all([
+    Entry.aggregate([
+      { $match: { event: { $in: ids }, status: "Confirmed" } },
+      { $group: { _id: "$event", count: { $sum: 1 } } },
+    ]),
+    Entry.aggregate([
+      { $match: { event: { $in: ids }, status: "Waiting" } },
+      { $group: { _id: "$event", count: { $sum: 1 } } },
+    ]),
+    participant
+      ? Entry.find({ event: { $in: ids }, members: participant })
+          .sort({ seq: -1 })
+          .select("event status")
+      : Promise.resolve([]),
+  ]);
+  const confirmedByEvent = new Map(
+    confirmed.map((item) => [String(item._id), item.count]),
+  );
+  const waitingByEvent = new Map(
+    waiting.map((item) => [String(item._id), item.count]),
+  );
+  const statusByEvent = new Map();
+  for (const entry of mine) {
+    const key = String(entry.event);
+    if (!statusByEvent.has(key)) statusByEvent.set(key, entry.status);
+  }
+  return rows.map((row) => {
+    const key = String(row._id);
+    const occupancy = confirmedByEvent.get(key) || 0;
+    return {
+      ...row,
+      occupancy,
+      vacancies: Math.max(0, row.capacity - occupancy),
+      queueSize: waitingByEvent.get(key) || 0,
+      ...(participant
+        ? { myStatus: statusByEvent.get(key) || "None" }
+        : {}),
+    };
+  });
+}
 function validateBody(body, festival) {
   if (!body.title?.trim() || !body.description?.trim())
     throw httpError(400, "Title and description are required.");
@@ -40,6 +86,7 @@ function validateBody(body, festival) {
 }
 router.get("/", optionalAuth, async (req, res, next) => {
   try {
+    await processClosings();
     const festival = await getFestival();
     const {
       q: rawQ = "",
@@ -89,8 +136,12 @@ router.get("/", optionalAuth, async (req, res, next) => {
       );
     const total = rows.length;
     const currentPage = Math.max(1, Number(page) || 1);
+    const pageRows = await attachEntryInfo(
+      rows.slice((currentPage - 1) * 6, currentPage * 6),
+      req.user,
+    );
     res.json({
-      events: rows.slice((currentPage - 1) * 6, currentPage * 6),
+      events: pageRows,
       total,
       page: currentPage,
       pages: Math.max(1, Math.ceil(total / 6)),
@@ -116,6 +167,7 @@ router.get("/mine", protect, allow("organizer"), async (req, res, next) => {
 });
 router.get("/:id", optionalAuth, async (req, res, next) => {
   try {
+    await processClosings();
     const festival = await getFestival();
     const event = await Event.findById(req.params.id).populate("owner", "name");
     if (!event) throw httpError(404, "Event not found.");
@@ -128,7 +180,11 @@ router.get("/:id", optionalAuth, async (req, res, next) => {
         ))
     )
       throw httpError(404, "Event not found.");
-    res.json({ event: asPublicEvent(event, festival.clock) });
+    const [row] = await attachEntryInfo(
+      [asPublicEvent(event, festival.clock)],
+      req.user,
+    );
+    res.json({ event: row });
   } catch (error) {
     next(error);
   }

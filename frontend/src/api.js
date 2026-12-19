@@ -67,3 +67,6 @@ export async function handleAddUserFunction(data) {
   return await API.post("/users", data);
 }
 export default API;
+export async function registrationApi(method, path, data) {
+  return await API.request({ method, url: "/registration" + path, data });
+}

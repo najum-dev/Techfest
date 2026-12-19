@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import User from "./models/User.js";
 import Festival from "./models/Festival.js";
 import Event from "./models/Event.js";
+import { Entry, Team, Invitation, Notice } from "./models/Registration.js";
 for (const key of ["ADMIN_PASSWORD", "SEED_PASSWORD"])
   if (!process.env[key]) throw new Error(key + " is required");
 await mongoose.connect(process.env.MONGODB_URI);
@@ -11,6 +12,10 @@ await Promise.all([
   User.deleteMany({}),
   Festival.deleteMany({}),
   Event.deleteMany({}),
+  Entry.deleteMany({}),
+  Team.deleteMany({}),
+  Invitation.deleteMany({}),
+  Notice.deleteMany({}),
 ]);
 const hash = (password) => bcrypt.hash(password, 12);
 const admin = await User.create({
