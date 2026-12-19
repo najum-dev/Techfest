@@ -48,7 +48,7 @@ export async function processClosings() {
   await Invitation.updateMany({ event: { $in: closed }, status: "Pending" }, { status: "Expired", resolvedAt: f.clock });
 }
 
-// Fill vacancies in open events: smallest capacity first, then code; queue order is division, then arrival.
+// Fill vacancies in open events: smallest capacity first, then code (text compare); queue order is division A,B,C then seq.
 async function settle() {
   const f = await getFestival();
   const events = (await Event.find({ published: true })).filter((e) => eventState(e, f.clock) === "Open");
@@ -56,14 +56,26 @@ async function settle() {
     const picks = [];
     for (const e of events) {
       if ((await Entry.countDocuments({ event: e._id, status: "Confirmed" })) >= e.capacity) continue;
-      for (const w of await Entry.find({ event: e._id, status: "Waiting" }).sort({ division: 1, seq: 1 }))
-        if (!(await blockers(w)).length) { picks.push({ e, w }); break; }
+      for (const w of await Entry.find({ event: e._id, status: "Waiting" })) {
+        const wblocked = await blockers(w);
+        if (wblocked.length) continue;
+        picks.push({ e, w });
+        break;
+      }
     }
     if (!picks.length) return;
-    picks.sort((a, b) => a.e.capacity - b.e.capacity || (a.e.code < b.e.code ? -1 : 1));
-    const { w } = picks[0];
-    w.status = "Confirmed"; w.confirmedAt = f.clock; await w.save();
-    await notify(w.members, { action: "Promoted from waiting list", eventCode: w.eventCode, teamName: w.teamName, entryId: String(w._id) });
+    picks.sort((a, b) => a.e.capacity - b.e.capacity || a.e.code.localeCompare(b.e.code));
+    const { e, w } = picks[0];
+    const eligible = await Entry.find({ event: w._id, status: "Waiting" });
+    const eligibleSorted = eligible.sort((a, b) => (a.division || "").localeCompare(b.division || "") || a.seq - b.seq);
+    let chosen = null;
+    for (const ew of eligibleSorted) {
+      const ewblocked = await blockers(ew);
+      if (ewblocked.length === 0) { chosen = ew; break; }
+    }
+    if (!chosen) { continue; }
+    chosen.status = "Confirmed"; chosen.confirmedAt = f.clock; await chosen.save();
+    await notify(chosen.members, { action: "Promoted from waiting list", eventCode: chosen.eventCode, teamName: chosen.teamName, entryId: String(chosen._id) });
   }
 }
 
@@ -72,7 +84,9 @@ async function submit(event, members, captain, team) {
   if (await Entry.exists({ event: event._id, members: { $in: members }, status: { $in: ACTIVE } }))
     throw httpError(409, "An active entry already exists for this event.");
   let status = "Waiting";
-  if ((await Entry.countDocuments({ event: event._id, status: "Confirmed" })) < event.capacity) {
+  const confirmedForEvent = await Entry.countDocuments({ event: event._id, status: "Confirmed" });
+  const isEventFull = confirmedForEvent >= event.capacity;
+  if (!isEventFull) {
     for (const m of members)
       if ((await used(m)) >= LIMIT) throw httpError(409, "Request declined: a member has reached the limit of 3 confirmed entries.");
     status = "Confirmed";
@@ -139,7 +153,7 @@ router.post("/teams/:id/invitations", protect, allow("participant"), h(async (re
   const invitation = await Invitation.create({ team: team._id, teamName: team.name, event: team.event, eventCode: team.eventCode, sender: req.user._id, recipient: to._id, createdAt: f.clock });
   await notify([to._id], { action: "Invitation received", eventCode: team.eventCode, teamName: team.name, actor: req.user.name });
   res.status(201).json({ invitation, message: "Invitation sent." });
-}));
+});
 
 async function pendingInvite(req) {
   const inv = await Invitation.findById(req.params.id);
@@ -286,5 +300,5 @@ router.get("/organizer/events/:id", protect, allow("organizer"), h(async (req, r
   const claims = rows.filter((r) => r.status === "Waiting").sort((a, b) => a.division.localeCompare(b.division) || a.seq - b.seq);
   res.json({ event: { code: event.code, title: event.title, state: eventState(event, f.clock), capacity: event.capacity },
     occupancy: confirmed, vacancies: event.capacity - confirmed, queueSize: claims.length, claims, entries: rows });
-}));
+});
 export default router;
