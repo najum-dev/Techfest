@@ -60,6 +60,7 @@ export default function Teams() {
   const { user } = useContext(UserContext);
   const { data, msg, run } = useReg("/me");
   const [form, setForm] = useState({ eventId: "", name: "" });
+  const upcoming = (data?.events || []).filter((e) => e.format === "Competition" && e.state === "Upcoming").sort((a, b) => +new Date(a.openingAt) - +new Date(b.openingAt))[0];
   const open = (data?.events || []).filter((e) => e.format === "Competition" && e.state === "Open" && !e.teamId);
   return (
     <DashboardLayout role="participant" user={user} title="Teams" subtitle="Form teams, invite members and enter competitions.">
@@ -74,8 +75,14 @@ export default function Teams() {
                 {open.map((e) => <option key={e._id} value={e._id}>{e.code} · {e.title}</option>)}
               </select>
               <input className="form-control w-auto" aria-label="Team name" placeholder="Team name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-              <button className="btn btn-primary" onClick={async () => { if (await run("post", "/teams", form)) setForm({ eventId: "", name: "" }); }}>Form Team</button>
+              <button className="btn btn-primary" disabled={!form.eventId || !form.name.trim()} onClick={async () => { if (await run("post", "/teams", form)) setForm({ eventId: "", name: "" }); }}>Form Team</button>
             </div>
+            {!open.length && (
+              <p className="mt-2 mb-0"><small>
+                No competition is open for registration at the festival clock ({formatDate(data.clock)}).
+                {upcoming ? ` Next: ${upcoming.code} opens ${formatDate(upcoming.openingAt)}.` : ""} Ask the administrator to advance the festival clock, or re-run the seed.
+              </small></p>
+            )}
           </div>
           <h2>My teams</h2>
           {!data.teams.length && <p>You are not on a team.</p>}

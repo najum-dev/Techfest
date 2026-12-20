@@ -15,6 +15,7 @@ import {
 import DashboardLayout from "../components/DashboardLayout.jsx";
 import StatCard from "../components/StatCard.jsx";
 import { UserContext } from "../context/UserContext.jsx";
+import PaymentPanel from "../components/PaymentPanel.jsx";
 import {
   handleGetAdminStatsFunction,
   handleGetFestivalFunction,
@@ -223,75 +224,7 @@ export default function AdminDashboard() {
             </ResponsiveContainer>
           </div>
         </section>
-        <section className="settings-card" id="payments">
-          <div className="panel-heading">
-            <div>
-              <h2>Payment Management</h2>
-              <p>Verify or reject pending payments with reason.</p>
-            </div>
-          </div>
-          {festival && entries && (
-            <div className="payment-table">
-              <h3>Pending Payments</h3>
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Entry</th>
-                    <th>Event</th>
-                    <th>Amount</th>
-                    <th>Status</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {entries.map((e) => (
-                    <tr key={e._id}>
-                      <td>{e._id.toString().slice(0, 8)}...</td>
-                      <td>{e.eventCode}</td>
-                      <td>{e.invoice ? e.invoice.amount || e.paymentAmount : e.paymentAmount}</td>
-                      <td>{e.paymentStatus}</td>
-                      <td>
-                        {e.paymentStatus === "Pending" && (
-                          <>
-                            <button
-                              className="btn btn-sm btn-outline-primary"
-                              onClick={() => verifyPayment(e._id)}
-                            >
-                              Verify
-                            </button>
-                            <button
-                              className="btn btn-sm btn-outline-danger"
-                              onClick={() => rejectPayment(e._id, "")}
-                            >
-                              Reject
-                            </button>
-                          </>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {festival && (
-            <div className="payment-table">
-              <h3>Cancel Event</h3>
-              <p>Cancellation releases venue, judges and active entries.</p>
-              <select disabled={isSubmitting}>
-                <option value="">Select event to cancel</option>
-                {events.map((e) => (
-                  <option key={e._id} value={e._id}>
-                    {e.code} - {e.title}
-                  </option>
-                ))}
-              </select>
-              <button className="btn btn-danger" disabled={isSubmitting}>
-                Cancel Event
-              </button>
-            </div>
-          )}
-        </section>
+        <PaymentPanel />
         <section className="settings-card" id="settings">
           <div className="panel-heading">
             <div>
