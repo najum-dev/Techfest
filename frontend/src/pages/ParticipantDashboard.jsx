@@ -5,6 +5,7 @@ import EventCard, { formatDate } from "../components/EventCard.jsx";
 import StatCard from "../components/StatCard.jsx";
 import { UserContext } from "../context/UserContext.jsx";
 import { useReg, Msg } from "../reg.jsx";
+import { handleGetMeFunction } from "../api.js";
 export default function ParticipantDashboard() {
   const { user } = useContext(UserContext);
   const { data, msg } = useReg("/me");
@@ -51,6 +52,52 @@ export default function ParticipantDashboard() {
               icon="bi-ticket-detailed"
               note="3 minus confirmed"
             />
+          </div>
+          <div className="panel-section">
+            <div className="panel-heading">
+              <div>
+                <h2>My Statement</h2>
+                <p>Original fee, discount, charge and refund details.</p>
+              </div>
+            </div>
+            {data.paymentHistory && (
+              <div className="statement-details">
+                <div className="statement-row">
+                  <span>Original Fee:</span>
+                  <span>PKR {data.paymentHistory.originalFee}</span>
+                </div>
+                <div className="statement-row">
+                  <span>Discount:</span>
+                  <span>{data.paymentHistory.discount}%</span>
+                </div>
+                <div className="statement-row">
+                  <span>Charge:</span>
+                  <span>PKR {data.paymentHistory.charge}</span>
+                </div>
+                <div className="statement-row">
+                  <span>Verified Amount:</span>
+                  <span>PKR {data.paymentHistory.verifiedAmount}</span>
+                </div>
+                <div className="statement-row">
+                  <span>Refund Entitlement:</span>
+                  <span>PKR {data.paymentHistory.refundEntitlement}</span>
+                </div>
+                <div className="statement-row">
+                  <span>Refund Still Due:</span>
+                  <span>PKR {data.paymentHistory.refundStillDue}</span>
+                </div>
+              </div>
+            )}
+            {data.pendingPayment && (
+              <div className="pending-payment">
+                <h4>Pending Payment</h4>
+                <p>Reference: {data.pendingPayment.reference}</p>
+                <p>Amount: PKR {data.pendingPayment.amount}</p>
+                <button className="btn btn-sm btn-primary">
+                  Complete Payment
+                </button>
+              </div>
+            )}
           </div>
           <section className="panel-section">
             <div className="panel-heading">

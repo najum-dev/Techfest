@@ -3,7 +3,7 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import { UserContext } from "../context/UserContext.jsx";
 import { useFestival } from "../hooks.js";
 import { formatDate } from "./EventCard.jsx";
-const home = { participant: "/participant", organizer: "/organizer", admin: "/admin", judge: "/profile" };
+const home = { participant: "/participant", organizer: "/organizer", admin: "/admin", judge: "/profile", financial: "/financial-reports" };
 export const Logo = () => (
   <>
     <span className="brand-mark"><i className="bi bi-cpu-fill"></i></span>
@@ -23,6 +23,12 @@ export default function Navbar() {
       <nav>
         <NavLink to="/" end>Home</NavLink>
         <NavLink to="/events">Events</NavLink>
+        {user && user.role === "admin" && (
+  <>
+    <NavLink to="/financial-reports">Financial</NavLink>
+    <NavLink to="/appeals">Appeals</NavLink>
+  </>
+)}
         {user && <NavLink to={home[user.role]}>{user.role === "judge" ? "My Profile" : "Dashboard"}</NavLink>}
       </nav>
       <div className="topbar-actions">

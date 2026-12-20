@@ -25,6 +25,8 @@ export default function AdminDashboard() {
   const { user } = useContext(UserContext);
   const [stats, setStats] = useState(null);
   const [festival, setFestival] = useState(null);
+  const [entries] = useState([]);
+  const [events] = useState([]);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const {
@@ -221,6 +223,75 @@ export default function AdminDashboard() {
             </ResponsiveContainer>
           </div>
         </section>
+        <section className="settings-card" id="payments">
+          <div className="panel-heading">
+            <div>
+              <h2>Payment Management</h2>
+              <p>Verify or reject pending payments with reason.</p>
+            </div>
+          </div>
+          {festival && entries && (
+            <div className="payment-table">
+              <h3>Pending Payments</h3>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Entry</th>
+                    <th>Event</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {entries.map((e) => (
+                    <tr key={e._id}>
+                      <td>{e._id.toString().slice(0, 8)}...</td>
+                      <td>{e.eventCode}</td>
+                      <td>{e.invoice ? e.invoice.amount || e.paymentAmount : e.paymentAmount}</td>
+                      <td>{e.paymentStatus}</td>
+                      <td>
+                        {e.paymentStatus === "Pending" && (
+                          <>
+                            <button
+                              className="btn btn-sm btn-outline-primary"
+                              onClick={() => verifyPayment(e._id)}
+                            >
+                              Verify
+                            </button>
+                            <button
+                              className="btn btn-sm btn-outline-danger"
+                              onClick={() => rejectPayment(e._id, "")}
+                            >
+                              Reject
+                            </button>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {festival && (
+            <div className="payment-table">
+              <h3>Cancel Event</h3>
+              <p>Cancellation releases venue, judges and active entries.</p>
+              <select disabled={isSubmitting}>
+                <option value="">Select event to cancel</option>
+                {events.map((e) => (
+                  <option key={e._id} value={e._id}>
+                    {e.code} - {e.title}
+                  </option>
+                ))}
+              </select>
+              <button className="btn btn-danger" disabled={isSubmitting}>
+                Cancel Event
+              </button>
+            </div>
+          )}
+        </section>
         <section className="settings-card" id="settings">
           <div className="panel-heading">
             <div>
@@ -262,4 +333,16 @@ export default function AdminDashboard() {
       </div>
     </DashboardLayout>
   );
+}
+export async function verifyPayment(entryId) {
+  return API.post(`/admin/payments/${entryId}/verify`);
+}
+export async function rejectPayment(entryId, reason) {
+  return API.post(`/admin/payments/${entryId}/reject`, { reason });
+}
+export async function cancelEvent(eventId) {
+  return API.post(`/events/${eventId}/cancel`);
+}
+export async function processRefundInstallment(eventId, amount, transactionId) {
+  return API.post(`/events/${eventId}/refund/installment`, { amount, transactionId });
 }
