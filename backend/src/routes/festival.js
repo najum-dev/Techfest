@@ -65,9 +65,9 @@ router.get("/stats", protect, allow("admin"), async (req, res, next) => {
       { $group: { _id: "$role", count: { $sum: 1 } } },
     ]);
     const events = await Event.find();
-    const eventStates = { Draft: 0, Upcoming: 0, Open: 0, Closed: 0 };
+    const eventStates = { Draft: 0, Upcoming: 0, Open: 0, Closed: 0, Cancelled: 0 };
     events.forEach((event) => {
-      const state = event.published
+      const state = event.isCancelled ? "Cancelled" : event.published
         ? +festival.clock < +event.openingAt
           ? "Upcoming"
           : +festival.clock < +event.closingAt

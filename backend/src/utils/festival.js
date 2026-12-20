@@ -7,6 +7,7 @@ export async function getFestival() {
   return festival;
 }
 export function eventState(event, clock) {
+  if (event.isCancelled) return "Cancelled";
   if (!event.published) return "Draft";
   if (+clock < +event.openingAt) return "Upcoming";
   if (+clock < +event.closingAt) return "Open";
@@ -20,6 +21,7 @@ export function eventAllocationState(event) {
 }
 export function asPublicEvent(event, clock) {
   const value = event.toObject ? event.toObject() : event;
+  delete value.judges; delete value.appeals;
   return {
     ...value,
     state: eventState(value, clock),

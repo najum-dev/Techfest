@@ -102,6 +102,13 @@ export default function EventDetails() {
               <p className="body-copy">{event.description}</p>
             </section>
             <aside className="detail-aside">
+              <div className="aside-label">SESSION</div>
+              <div className="body-copy">
+                {event.state === "Cancelled" ? `Cancelled: ${event.cancellationReason}` : event.scheduled ? `${event.venueName} · ${event.day} ${event.startTime}-${event.endTime}` : "Unscheduled"}
+              </div>
+              <div className="aside-label">REMAINING PLACES</div>
+              <div className="body-copy">{event.state === "Cancelled" ? 0 : event.vacancies ?? "-"}</div>
+              <div className="detail-divider"></div>
               <div className="aside-label">ENTRY FEE</div>
               <div className="detail-price">
                 {event.fee === 0

@@ -7,12 +7,12 @@ const entrySchema = new Schema({
   status: { type: String, enum: ["Confirmed", "Waiting", "Withdrawn", "Expired"] }, seq: Number,
   submittedAt: Date, confirmedAt: Date, endedAt: Date, withdrawnBy: ref("User"), reason: String,
   invoice: { type: Schema.Types.Mixed, default: null },
-  paymentRef: { type: String, sparse: true, unique: true, set: function(v) { return v ? String(v).trim().toLowerCase() : null; } },
+  paymentRef: { type: String, sparse: true, unique: true, set: function(v) { return v ? String(v).trim().toLowerCase() : undefined; } },
   paymentStatus: { type: String, enum: ["Pending", "Verified", "Rejected", "Settled"], default: "Pending" },
   paymentAmount: { type: Number, default: 0 },
   paymentDue: { type: Date },
   // Idempotency / transaction tracking
-  transactionId: { type: String, sparse: true, unique: true, set: function(v) { return v ? String(v).trim().toLowerCase() : null; } },
+  transactionId: { type: String, sparse: true, unique: true, set: function(v) { return v ? String(v).trim().toLowerCase() : undefined; } },
   // Refund tracking
   refundRatio: { type: Number, default: 0 },      // 1 = full, 0.9 = 90%
   refundAmount: { type: Number, default: 0 },     // total refunded so far
@@ -23,6 +23,9 @@ const entrySchema = new Schema({
   // Competition qualification tracking
   qualificationStatus: { type: String, enum: ["Qualified", "Excluded", "Pending"], default: "Pending" },
   qualificationReason: { type: String, trim: true },
+  entitlement: { type: Number, default: 0 },
+  voided: { type: Boolean, default: false },
+  attendance: [{ _id: false, user: ref("User"), present: Boolean }],
 });
 entrySchema.index({ event: 1, members: 1 }, { unique: true, partialFilterExpression: { status: { $in: ["Confirmed", "Waiting"] } } });
 const teamSchema = new Schema({ name: String, event: ref("Event"), eventCode: String, captain: ref("User"), members: [ref("User")], locked: { type: Boolean, default: false } });

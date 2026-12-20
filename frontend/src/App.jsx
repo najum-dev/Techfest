@@ -17,6 +17,16 @@ import Registrations from "./pages/Registrations.jsx";
 import Teams from "./pages/Teams.jsx";
 import Notices from "./pages/Notices.jsx";
 import OrganizerRegistrations from "./pages/OrganizerRegistrations.jsx";
+import Program from "./pages/Program.jsx";
+import Results from "./pages/Results.jsx";
+import MySchedule from "./pages/MySchedule.jsx";
+import Statements from "./pages/Statements.jsx";
+import AdminVenues from "./pages/AdminVenues.jsx";
+import FinancialReports from "./pages/FinancialReports.jsx";
+import Appeals from "./pages/Appeals.jsx";
+import AdminOps from "./pages/AdminOps.jsx";
+import OrganizerProgram from "./pages/OrganizerProgram.jsx";
+import JudgeDashboard from "./pages/JudgeDashboard.jsx";
 const page = (role, element) => <ProtectedRoute allow={[role]}>{element}</ProtectedRoute>;
 const router = createBrowserRouter([
   { path: "/", element: <Home /> },
@@ -26,6 +36,16 @@ const router = createBrowserRouter([
   { path: "/participant/teams", element: page("participant", <Teams />) },
   { path: "/participant/notices", element: page("participant", <Notices />) },
   { path: "/organizer/registrations", element: page("organizer", <OrganizerRegistrations />) },
+  { path: "/program", element: <Program /> },
+  { path: "/results", element: <Results /> },
+  { path: "/participant/schedule", element: page("participant", <MySchedule />) },
+  { path: "/participant/statements", element: page("participant", <Statements />) },
+  { path: "/organizer/program", element: page("organizer", <OrganizerProgram />) },
+  { path: "/judge", element: page("judge", <JudgeDashboard />) },
+  { path: "/admin/venues", element: page("admin", <AdminVenues />) },
+  { path: "/admin/finance", element: page("admin", <FinancialReports />) },
+  { path: "/admin/appeals", element: page("admin", <Appeals />) },
+  { path: "/admin/operations", element: page("admin", <AdminOps />) },
   { path: "/login", element: <Login /> },
   { path: "/register", element: <Register /> },
   {

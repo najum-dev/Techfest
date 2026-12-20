@@ -3,15 +3,15 @@ import { NavLink, Link, useNavigate } from "react-router-dom";
 import { UserContext } from "../context/UserContext.jsx";
 import { Logo } from "./Navbar.jsx";
 const menus = {
-  admin: [["Admin Dashboard", "/admin", "bi-speedometer2"], ["Users", "/admin/users", "bi-people"]],
-  organizer: [["Organizer Dashboard", "/organizer", "bi-speedometer2"], ["Manage Events", "/organizer/events", "bi-calendar-event"], ["Registrations", "/organizer/registrations", "bi-clipboard-check"]],
-  participant: [["Participant Dashboard", "/participant", "bi-speedometer2"], ["Registrations", "/participant/registrations", "bi-ticket-detailed"], ["Teams", "/participant/teams", "bi-people"], ["Notices", "/participant/notices", "bi-bell"], ["My Profile", "/profile", "bi-person"]],
-  judge: [["My Profile", "/profile", "bi-person-badge"]],
+  admin: [["Admin Dashboard", "/admin", "bi-speedometer2"], ["Users", "/admin/users", "bi-people"], ["Venues", "/admin/venues", "bi-building"], ["Finance", "/admin/finance", "bi-cash-coin"], ["Appeals", "/admin/appeals", "bi-megaphone"], ["Operations", "/admin/operations", "bi-journal-text"]],
+  organizer: [["Organizer Dashboard", "/organizer", "bi-speedometer2"], ["Manage Events", "/organizer/events", "bi-calendar-event"], ["Registrations", "/organizer/registrations", "bi-clipboard-check"], ["Program", "/organizer/program", "bi-calendar3"]],
+  participant: [["Participant Dashboard", "/participant", "bi-speedometer2"], ["Registrations", "/participant/registrations", "bi-ticket-detailed"], ["Teams", "/participant/teams", "bi-people"], ["My Schedule", "/participant/schedule", "bi-calendar-week"], ["Statements", "/participant/statements", "bi-receipt"], ["Notices", "/participant/notices", "bi-bell"], ["My Profile", "/profile", "bi-person"]],
+  judge: [["Judge Dashboard", "/judge", "bi-clipboard2-check"], ["My Profile", "/profile", "bi-person-badge"]],
 };
 export default function Sidebar({ role = "participant", user }) {
   const { logout } = useContext(UserContext);
   const navigate = useNavigate();
-  const links = [["Home", "/", "bi-house"], ["Events", "/events", "bi-ticket-perforated"]];
+  const links = [["Home", "/", "bi-house"], ["Events", "/events", "bi-ticket-perforated"], ["Program", "/program", "bi-calendar3"], ["Results", "/results", "bi-trophy"]];
   return (
     <aside className="sidebar">
       <Link to="/" className="brand side-brand"><Logo /></Link>

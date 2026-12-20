@@ -5,6 +5,7 @@ import User from "./models/User.js";
 import Festival from "./models/Festival.js";
 import Event from "./models/Event.js";
 import { Entry, Team, Invitation, Notice } from "./models/Registration.js";
+import { Venue, Payment, Refund, Draft, Score, Publication, Appeal, Audit } from "./models/Program.js";
 for (const key of ["ADMIN_PASSWORD", "SEED_PASSWORD"])
   if (!process.env[key]) throw new Error(key + " is required");
 await mongoose.connect(process.env.MONGODB_URI);
@@ -16,6 +17,7 @@ await Promise.all([
   Team.deleteMany({}),
   Invitation.deleteMany({}),
   Notice.deleteMany({}),
+  ...[Venue, Payment, Refund, Draft, Score, Publication, Appeal, Audit].map((m) => m.deleteMany({})),
 ]);
 const hash = (password) => bcrypt.hash(password, 12);
 const admin = await User.create({
@@ -47,7 +49,7 @@ await User.create({
   division: "A",
 });
 await User.create({
-  name: "Demo Judge",
+  name: "Judge One",
   email: "judge@festival.test",
   password: await hash(process.env.SEED_PASSWORD),
   role: "judge",
@@ -108,5 +110,17 @@ for (const [
     published,
   });
 }
+for (const n of ["Two", "Three"])
+  await User.create({ name: "Judge " + n, email: `judge${n === "Two" ? 2 : 3}@festival.test`, password: await hash(process.env.SEED_PASSWORD), role: "judge" });
+const venues = {};
+for (const [code, name, seats] of [["MAIN", "Main Hall", 80], ["LAB1", "Innovation Lab", 60], ["HALL2", "Seminar Hall", 40]])
+  venues[code] = await Venue.create({ code, name, seats });
+const place = async (code, v, day, startTime, endTime) => {
+  const venue = venues[v];
+  await Event.updateOne({ code }, { venueId: venue._id, venue: venue.code, venueName: venue.name, day, startTime, endTime, startAt: new Date(`${day}T${startTime}:00+05:00`), endAt: new Date(`${day}T${endTime}:00+05:00`), scheduled: true, version: 1 });
+};
+await place("AIW101", "MAIN", "2027-01-15", "09:00", "11:00");
+await place("ROB102", "MAIN", "2027-01-15", "11:00", "13:00");
+await place("CYB201", "LAB1", "2027-01-16", "09:00", "12:00");
 console.log("Seed completed. Admin:", admin.email);
 await mongoose.disconnect();

@@ -10,6 +10,7 @@ import festivalRoutes from "./routes/festival.js";
 import eventRoutes from "./routes/events.js";
 import userRoutes from "./routes/users.js";
 import registrationRoutes, { processClosings } from "./routes/registration.js";
+import programRoutes from "./routes/program.js";
 import lock from "./middleware/lock.js";
 const app = express();
 const required = ["MONGODB_URI", "JWT_SECRET"];
@@ -32,7 +33,7 @@ app.use("/api/auth/login", rateLimit({ windowMs: 15 * 60 * 1000, max: 30 }));
 app.get("/api/health", (req, res) =>
   res.json({ ok: true, service: "university-tech-festival-api" }),
 );
-app.use(["/api/events", "/api/festival", "/api/registration"], lock);
+app.use(["/api/events", "/api/festival", "/api/registration", "/api/program"], lock);
 app.put("/api/festival", (req, res, next) => {
   const json = res.json.bind(res);
   res.json = async (body) => {
@@ -50,6 +51,7 @@ app.use("/api/festival", festivalRoutes);
 app.use("/api/events", eventRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/registration", registrationRoutes);
+app.use("/api/program", programRoutes);
 app.use((req, res) => res.status(404).json({ message: "Route not found." }));
 app.use((error, req, res, next) => {
   console.error(error);

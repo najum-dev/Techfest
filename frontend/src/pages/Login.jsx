@@ -29,7 +29,7 @@ export default function Login() {
             ? "/organizer"
             : role === "participant"
               ? "/participant"
-              : "/profile",
+              : "/judge",
       );
     } catch (error) {
       setLoginError(error.response?.data?.message || "Unable to sign in.");

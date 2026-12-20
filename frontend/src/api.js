@@ -70,3 +70,6 @@ export default API;
 export async function registrationApi(method, path, data) {
   return await API.request({ method, url: "/registration" + path, data });
 }
+export async function progApi(method, path, data) {
+  return await API.request({ method, url: "/program" + path, data });
+}

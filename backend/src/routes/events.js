@@ -11,6 +11,8 @@ import {
   assertWorkshopLimit,
 } from "../utils/festival.js";
 import httpError from "../utils/httpError.js";
+import { Venue } from "../models/Program.js";
+import { need } from "../utils/program.js";
 const router = Router();
 async function attachEntryInfo(rows, user) {
   if (!rows.length) return rows;
@@ -220,6 +222,8 @@ router.put("/:id", protect, allow("organizer"), async (req, res, next) => {
     if (!event) throw httpError(404, "Event not found.");
     if (String(event.owner) !== String(req.user._id))
       throw httpError(403, "Only the event owner can edit this event.");
+    if (event.isCancelled) throw httpError(409, "A cancelled event cannot be edited.");
+    if (event.resultsPublished) throw httpError(409, "Published results lock this event.");
     const state = eventState(event, festival.clock);
     let patch = {};
     if (req.body.code !== undefined && req.body.code !== event.code) throw httpError(409, "Event code cannot be changed.");
@@ -234,6 +238,10 @@ router.put("/:id", protect, allow("organizer"), async (req, res, next) => {
         description: req.body.description.trim(),
       };
     } else patch = validateBody({ ...event.toObject(), ...req.body }, festival);
+    if (event.venueId && patch.capacity !== undefined) {
+      const v = await Venue.findById(event.venueId);
+      if (v && need({ ...event.toObject(), ...patch }) > v.seats) throw httpError(409, `Venue ${v.code} has too few seats for this capacity.`);
+    }
     const candidate = { ...event.toObject(), ...patch };
     await assertWorkshopLimit(candidate, event._id);
     Object.assign(event, patch);
@@ -254,6 +262,7 @@ router.post(
       if (!event) throw httpError(404, "Event not found.");
       if (String(event.owner) !== String(req.user._id))
         throw httpError(403, "Only the event owner can publish this event.");
+      if (event.isCancelled) throw httpError(409, "A cancelled event cannot be published.");
       if (event.published) throw httpError(409, "Event is already published.");
       if (+festival.clock >= +event.openingAt)
         throw httpError(400, "An event can only be published before opening.");
@@ -279,6 +288,7 @@ router.post(
       if (!event) throw httpError(404, "Event not found.");
       if (String(event.owner) !== String(req.user._id))
         throw httpError(403, "Only the event owner can unpublish this event.");
+      if (event.isCancelled) throw httpError(409, "A cancelled event cannot be reopened.");
       if (!event.published)
         throw httpError(409, "Event is already unpublished.");
       if (+festival.clock >= +event.openingAt)
