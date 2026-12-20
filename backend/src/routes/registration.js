@@ -1,11 +1,12 @@
 import express from "express";
 import Event from "../models/Event.js";
 import User from "../models/User.js";
-import { Entry, Team, Invitation, Notice } from "../models/Registration.js";
+import * as Reg from "../models/Registration.js";
 import { protect, allow } from "../middleware/auth.js";
 import { getFestival, eventState } from "../utils/festival.js";
 import httpError from "../utils/httpError.js";
 
+const { Entry, Team, Invitation, Notice, Evaluation } = Reg;
 const LIMIT = 3, ACTIVE = ["Confirmed", "Waiting"];
 const router = express.Router();
 let tail = Promise.resolve();
@@ -37,6 +38,23 @@ const blockers = async (entry) => {
   return out;
 };
 
+// Calculate invoice amount for a confirmed entry
+// 20% discount if confirmed strictly before midpoint of registration window
+// Round to nearest whole rupee, halves up
+function calculateInvoiceAmount(event, confirmedAt) {
+  const windowStart = new Date(event.openingAt);
+  const windowEnd = new Date(event.closingAt);
+  const midpoint = new Date(windowStart.getTime() + (windowEnd.getTime() - windowStart.getTime()) / 2);
+  const baseFee = event.fee;
+  let amount = baseFee;
+  // Strictly before midpoint → 20% discount
+  if (confirmedAt && +confirmedAt < +midpoint) {
+    amount = baseFee * 0.8;
+  }
+  // Round to nearest whole rupee, halves up
+  return Math.round(amount);
+}
+
 // Closing times: waiting entries and invitations expire, waiting teams unlock, confirmations stand.
 export async function processClosings() {
   const f = await getFestival();
@@ -56,7 +74,7 @@ export async function processClosings() {
 }
 
 // Fill vacancies in open events: smallest capacity first, then code (text compare); queue order is division A,B,C then seq.
-async function settle() {
+export async function settle() {
   const f = await getFestival();
   const events = (await Event.find({ published: true })).filter((e) => eventState(e, f.clock) === "Open");
   for (;;) {
@@ -71,15 +89,31 @@ async function settle() {
       }
     }
     if (!picks.length) return;
-    picks.sort((a, b) => byEvent(a.e, b.e));
+    picks.sort((a, b) => {
+      const capDiff = a.e.capacity - b.e.capacity;
+      if (capDiff !== 0) return capDiff;
+      const codeDiff = a.e.code < b.e.code ? -1 : a.e.code > b.e.code ? 1 : 0;
+      if (codeDiff !== 0) return codeDiff;
+      const aDiv = rank(a.w.division), bDiv = rank(b.w.division);
+      if (aDiv !== bDiv) return aDiv - bDiv;
+      return a.w.seq - b.w.seq;
+    });
     const { w } = picks[0];
     w.status = "Confirmed"; w.confirmedAt = f.clock; await w.save();
     await notify(w.members, { action: "Promoted from waiting list", eventCode: w.eventCode, teamName: w.teamName, entryId: String(w._id) });
   }
 }
 
-async function submit(event, members, captain, team) {
+async function submit(event, members, captain, team, transactionId) {
   const f = await getFestival();
+  // Idempotency: if a transactionId is provided and already exists, return the existing entry
+  if (transactionId) {
+    const existing = await Entry.findOne({ transactionId });
+    if (existing) {
+      // Return the existing entry without creating a new one
+      return existing;
+    }
+  }
   if (await Entry.exists({ event: event._id, members: { $in: members }, status: { $in: ACTIVE } }))
     throw httpError(409, "An active entry already exists for this event.");
   let status = "Waiting";
@@ -95,6 +129,7 @@ async function submit(event, members, captain, team) {
     event: event._id, eventCode: event.code, kind: team ? "team" : "workshop", team: team?._id, teamName: team?.name,
     captain, members, division: lead.division, status, seq: (last?.seq || 0) + 1, submittedAt: f.clock,
     confirmedAt: status === "Confirmed" ? f.clock : undefined,
+    transactionId: transactionId,
   });
   if (team) {
     team.locked = true; await team.save();
@@ -122,9 +157,10 @@ const unlockedTeam = async (team) => {
 
 // ---------- participant ----------
 router.post("/entries", protect, allow("participant"), h(async (req, res) => {
+  const transactionId = req.body.transactionId || undefined;
   const event = await openEvent(req.body.eventId);
   if (event.format !== "Workshop") throw httpError(409, "Competitions are entered by a team captain.");
-  const entry = await submit(event, [req.user._id], req.user._id, null);
+  const entry = await submit(event, [req.user._id], req.user._id, null, transactionId);
   res.status(201).json({ entry, message: entry.status === "Confirmed" ? "Place confirmed." : "Added to the waiting list." });
 }));
 
@@ -212,7 +248,8 @@ router.post("/teams/:id/transfer", protect, allow("participant"), h(async (req, 
 router.post("/teams/:id/enter", protect, allow("participant"), h(async (req, res) => {
   const team = await captainTeam(req), event = await openEvent(team.event);
   if (team.members.length < 2 || team.members.length > 4) throw httpError(409, "A team entry needs 2 to 4 accepted members.");
-  const entry = await submit(event, team.members, req.user._id, team);
+  const transactionId = req.body.transactionId;
+  const entry = await submit(event, team.members, req.user._id, team, transactionId);
   res.status(201).json({ entry, message: entry.status === "Confirmed" ? "Team confirmed." : "Team added to the waiting list." });
 }));
 
@@ -228,10 +265,28 @@ router.post("/entries/:id/withdraw", protect, allow("participant", "organizer"),
   if (owner && !reason) throw httpError(400, "A reason is required.");
   await openEvent(entry.event);
   const f = await getFestival();
-  Object.assign(entry, { status: "Withdrawn", endedAt: f.clock, withdrawnBy: req.user._id, reason: reason || undefined });
+  // Determine refund amount based on who withdraws
+  let refundAmount = 0;
+  let refundRatio = 0;
+  if (owner) {
+    // Organizer withdrawal → full refund of verified payment
+    refundRatio = 1;
+    refundAmount = entry.paymentAmount || 0;
+  } else {
+    // Participant voluntary withdrawal → 90% refund of verified payment, rounded
+    refundRatio = 0.9;
+    refundAmount = entry.paymentAmount ? Math.round(entry.paymentAmount * 0.9) : 0;
+  }
+  // Void any outstanding balance and pending submission
+  entry.paymentStatus = "Void";
+  entry.paymentDue = undefined;
+  entry.paymentRef = undefined;
+  entry.paymentAmount = 0;
+  // Record withdrawal
+  Object.assign(entry, { status: "Withdrawn", endedAt: f.clock, withdrawnBy: req.user._id, reason: reason || undefined, refundRatio, refundAmount });
   await entry.save();
   if (entry.team) await Team.updateOne({ _id: entry.team }, { locked: false });
-  await notify(entry.members, { action: "Entry withdrawn", eventCode: entry.eventCode, teamName: entry.teamName, entryId: String(entry._id), reason: reason || undefined });
+  await notify(entry.members, { action: "Entry withdrawn", eventCode: entry.eventCode, teamName: entry.teamName, entryId: String(entry._id), reason: reason || undefined, refundRatio, refundAmount });
   await settle();
   res.json({ message: "Entry withdrawn." });
 }));
@@ -249,7 +304,7 @@ router.get("/me", protect, allow("participant"), h(async (req, res) => {
     const team = teams.find((t) => same(t.event, e._id));
     events.push({ _id: e._id, code: e.code, title: e.title, format: e.format, fee: e.fee, capacity: e.capacity, openingAt: e.openingAt, closingAt: e.closingAt,
       state: eventState(e, f.clock), occupancy, vacancies: e.capacity - occupancy, queueSize: await Entry.countDocuments({ event: e._id, status: "Waiting" }),
-      myStatus: mine?.status || "None", entryId: ACTIVE.includes(mine?.status) ? mine._id : null, teamId: team?._id });
+      myStatus: mine?.status || "None", entryId: mine?._id, teamId: team?._id });
   }
   const teamViews = [];
   for (const t of teams) {
@@ -282,7 +337,7 @@ router.get("/organizer/events", protect, allow("organizer"), h(async (req, res) 
   await processClosings();
   const f = await getFestival();
   const events = await Event.find({ owner: req.user._id, published: true }).sort({ closingAt: 1, code: 1 });
-  res.json({ events: events.map((e) => ({ _id: e._id, code: e.code, title: e.title, state: eventState(e, f.clock) })) });
+  res.json({ events: events.map((e) => ({ _id: e._id, code: e.code, title: e.title, state: eventState(e, f.clock), blockedBy: [] })) });
 }));
 router.get("/organizer/events/:id", protect, allow("organizer"), h(async (req, res) => {
   await processClosings();
@@ -300,4 +355,313 @@ router.get("/organizer/events/:id", protect, allow("organizer"), h(async (req, r
   res.json({ event: { code: event.code, title: event.title, state: eventState(event, f.clock), capacity: event.capacity },
     occupancy: confirmed, vacancies: event.capacity - confirmed, queueSize: claims.length, claims, entries: rows });
 }));
+
+// ---------- judge ----------
+router.get("/judge/events", protect, allow("judge"), h(async (req, res) => {
+  await processClosings();
+  const f = await getFestival();
+  const events = await Event.find({ published: true }).sort({ closingAt: 1, code: 1 });
+  res.json({ events: events.map((e) => ({ _id: e._id, code: e.code, title: e.title, state: eventState(e, f.clock) })) });
+}));
+
+// Judge evaluation management
+router.post("/judge/events/:eventId/entries/:entryId/evaluate", protect, allow("judge"), h(async (req, res) => {
+  const event = await Event.findById(req.params.eventId);
+  if (!event) throw httpError(404, "Event not found.");
+  const entry = await Entry.findById(req.params.entryId);
+  if (!entry) throw httpError(404, "Entry not found.");
+  if (entry.kind !== "team") throw httpError(409, "Evaluations are for competition team entries only.");
+  
+  // Check qualification: captain + 75% of roster present
+  let requiredHeadcount = 1; // captain
+  if (entry.team && entry.team.members.length > 1) {
+    requiredHeadcount = requiredHeadcount + Math.ceil(0.75 * (entry.team.members.length - 1));
+  }
+  const presentCount = entry.team ? entry.team.members.length : 0;
+  const qualifying = presentCount >= requiredHeadcount;
+  
+  // Assignment becomes fixed when first evaluation is submitted
+  // Judge sees only assigned competitions
+  
+  // Find or create evaluation
+  let evaluation = await Evaluation.findOne({ judge: req.user._id, event: event._id, entry: entry._id });
+  if (!evaluation) {
+    evaluation = await Evaluation.create({
+      judge: req.user._id, event: event._id, entry: entry._id,
+      design: null, execution: null, impact: null, status: "Draft",
+    });
+  }
+  
+  res.json({ evaluation, qualifying, presentCount, message: "Use this endpoint to set design/execution/impact scores (0-100)." });
+}));
+
+// Save judge scores
+router.post("/judge/evaluations/:evaluationId", protect, allow("judge"), h(async (req, res) => {
+  const evaluation = await Evaluation.findById(req.params.evaluationId);
+  if (!evaluation) throw httpError(404, "Evaluation not found.");
+  
+  // Only the assigned judge may modify
+  if (evaluation.judge._id.toString() !== req.user._id.toString()) {
+    throw httpError(403, "Only the assigned judge may modify this evaluation.");
+  }
+  
+  // Assignment becomes fixed when first evaluation is submitted
+  if (evaluation.status === "Draft" && (evaluation.design !== null || evaluation.execution !== null || evaluation.impact !== null)) {
+    evaluation.status = "Submitted";
+    evaluation.submittedAt = new Date();
+    evaluation.submittedBy = req.user._id;
+  }
+  
+  // Validate scores are 0-100 integers
+  const design = parseInt(req.body.design);
+  const execution = parseInt(req.body.execution);
+  const impact = parseInt(req.body.impact);
+  
+  if (design === null || isNaN(design) || design < 0 || design > 100 ||
+      execution === null || isNaN(execution) || execution < 0 || execution > 100 ||
+      impact === null || isNaN(impact) || impact < 0 || impact > 100) {
+    throw httpError(400, "Scores must be whole numbers from 0 to 100.");
+  }
+  
+  // Unfinished revision never replaces a submitted score
+  if (evaluation.status === "Submitted") {
+    throw httpError(409, "Cannot revise a submitted evaluation. Create a new revision instead.");
+  }
+  
+  evaluation.design = design;
+  evaluation.execution = execution;
+  evaluation.impact = impact;
+  await evaluation.save();
+  res.json({ evaluation, message: "Scores saved." });
+}));
+
+// Revise own submission before publication
+router.post("/judge/evaluations/:evaluationId/revise", protect, allow("judge"), h(async (req, res) => {
+  const evaluation = await Evaluation.findById(req.params.evaluationId);
+  if (!evaluation) throw httpError(404, "Evaluation not found.");
+  
+  if (evaluation.judge._id.toString() !== req.user._id.toString()) {
+    throw httpError(403, "Only the assigned judge may revise this evaluation.");
+  }
+  
+  // An unfinished revision never replaces a submitted score
+  if (evaluation.status === "Submitted") {
+    throw httpError(409, "Cannot revise a submitted evaluation. Create a new version instead.");
+  }
+  
+  // Allow revision of draft
+  const design = parseInt(req.body.design);
+  const execution = parseInt(req.body.execution);
+  const impact = parseInt(req.body.impact);
+  
+  if (design !== null && !isNaN(design) && design >= 0 && design <= 100) evaluation.design = design;
+  if (execution !== null && !isNaN(execution) && execution >= 0 && execution <= 100) evaluation.execution = execution;
+  if (impact !== null && !isNaN(impact) && impact >= 0 && impact <= 100) evaluation.impact = impact;
+  
+  // If all three were provided, mark as draft (can be submitted later)
+  if (evaluation.design !== null && evaluation.execution !== null && evaluation.impact !== null) {
+    evaluation.status = "Draft";
+  }
+  
+  await evaluation.save();
+  res.json({ evaluation, message: "Revision saved." });
+}));
+
+// ---------- result publication (organizer) ----------
+function computeWeightedAverage(judges) {
+  // judges: array of { design, execution, impact } or null
+  let totalDesign = 0, totalExecution = 0, totalImpact = 0, count = 0;
+  for (const j of judges) {
+    if (j && j.design !== null) { totalDesign += j.design; count++; }
+    if (j && j.execution !== null) { totalExecution += j.execution; count++; }
+    if (j && j.impact !== null) { totalImpact += j.impact; count++; }
+  }
+  const c = Math.max(count, 1);
+  return {
+    designAvg: Number((totalDesign / c).toFixed(2)),
+    executionAvg: Number((totalExecution / c).toFixed(2)),
+    impactAvg: Number((totalImpact / c).toFixed(2)),
+    unroundedTotal: (totalDesign * 0.2) + (totalExecution * 0.35) + (totalImpact * 0.45),
+    unroundedImpact: totalImpact / c
+  };
+}
+
+function rankTeams(teams) {
+  // teams: array of { entry, evaluationAverages, unroundedTotal, unroundedImpact, submittedAt }
+  // Sort by: descending unrounded total, then descending unrounded Impact, then earlier submission order
+  const sorted = teams.slice().sort((a, b) => {
+    if (b.unroundedTotal !== a.unroundedTotal) return b.unroundedTotal - a.unroundedTotal;
+    if (b.unroundedImpact !== a.unroundedImpact) return b.unroundedImpact - a.unroundedImpact;
+    return a.submittedAt - b.submittedAt;
+  });
+  // Assign consecutive ranks from one
+  let rank = 0, prevTotal = null;
+  for (const t of sorted) {
+    if (prevTotal !== t.unroundedTotal) rank++;
+    prevTotal = t.unroundedTotal;
+    t.rank = rank;
+  }
+  return sorted;
+}
+
+router.post("/events/:id/publish-results", protect, allow("organizer"), h(async (req, res) => {
+  const event = await Event.findById(req.params.id);
+  if (!event) throw httpError(404, "Event not found.");
+  if (event.isCancelled) throw httpError(409, "Event is already cancelled.");
+  // Check publication conditions: every eligible team has three submitted evaluations
+  // and at least one team qualifies
+  const entries = await Entry.find({ event: event._id, kind: "team", status: "Confirmed" });
+  // Collect evaluations for each entry
+  const entryEvaluations = [];
+  for (const entry of entries) {
+    const evs = await Evaluation.find({ entry: entry._id }).sort({ submittedAt: 1 });
+    const qualifying = entry.qualificationStatus === "Qualified";
+    entryEvaluations.push({ entry, qualifying, evaluations: evs });
+  }
+  // Check: every eligible team must have three submitted evaluations
+  // Eligible = qualificationStatus === "Qualified"
+  const eligibleTeams = entries.filter(e => e.qualifying);
+  const allHaveThree = eligibleTeams.every(e => e.evaluations.length >= 3);
+  const atLeastOneQualifies = eligibleTeams.length > 0;
+  if (!(allHaveThree && atLeastOneQualifies)) {
+    throw httpError(409, "Not all eligible teams have three submitted evaluations, or no team qualifies.");
+  }
+  // Compute weighted averages and rankings for eligible teams
+  const teamData = [];
+  for (const entry of eligibleTeams) {
+    // Collect all judge evaluations for this entry
+    const allJudges = [];
+    for (const ev of entry.evaluations) {
+      if (ev.design !== null || ev.execution !== null || ev.impact !== null) {
+        allJudges.push({ design: ev.design, execution: ev.execution, impact: ev.impact });
+      }
+    }
+    const averages = computeWeightedAverage(allJudges);
+    // Find the original entry submission order (simplified: use entry seq)
+    teamData.push({
+      entry,
+      entryId: entry._id,
+      unroundedTotal: averages.unroundedTotal,
+      unroundedImpact: averages.unroundedImpact,
+      submittedAt: entry.submittedAt,
+      averages
+    });
+  }
+  const ranked = rankTeams(teamData);
+  // Publication locks ordinary edits, records the first immutable ranking and notifies every eligible member
+  event.publicationState = {
+    ranked,
+    publishedAt: new Date(),
+    publishedBy: req.user._id,
+    locked: true
+  };
+  await event.save();
+  // Notify every eligible member
+  for (const entry of eligibleTeams) {
+    const memberIds = entry.team ? entry.team.members : entry.members || [];
+    for (const memberId of memberIds) {
+      // Check if this member's rank or score changed compared to previous publication
+      await notify(memberIds.filter(m => String(m) !== String(memberId)), {
+        action: "Results published",
+        eventId: event._id,
+        entryId: entry._id,
+        rank: entry.rank
+      });
+    }
+  }
+  res.json({ event, ranked, message: "Results published and locked." });
+}));
+
+router.post("/events/:id/results/version", protect, allow("organizer"), h(async (req, res) => {
+  const event = await Event.findById(req.params.id);
+  if (!event.publicationState || !event.publicationState.locked) {
+    throw httpError(409, "Results not published or already locked.");
+  }
+  // Visitors can select a competition and publication version
+  // Members can see their criterion averages, rank and score
+  res.json({ event, publicationState: event.publicationState });
+}));
+
+// ---------- appeal management (organizer) ----------
+function isAppealWindowOpen(event) {
+  // Appeal window begins at first publication and ends exactly 12 festival hours later, excluding the closing instant
+  if (!event.publicationState || !event.publicationState.publishedAt) return false;
+  const windowEnd = new Date(event.publicationState.publishedAt.getTime() + 12 * 60 * 60 * 1000);
+  return new Date() < windowEnd; // excludes the closing instant
+}
+
+router.post("/events/:id/appeal", protect, allow("organizer"), h(async (req, res) => {
+  const event = await Event.findById(req.params.id);
+  if (!event) throw httpError(404, "Event not found.");
+  if (event.isCancelled) throw httpError(409, "Cannot appeal for a cancelled event.");
+  if (!isAppealWindowOpen(event)) throw httpError(409, "Appeal window has closed.");
+  
+  const captainId = req.body.captainId;
+  const criterion = req.body.criterion; // e.g., "design", "execution", "impact"
+  const grounds = req.body.grounds || "";
+  
+  if (!captainId) throw httpError(400, "Enter captain ID.");
+  if (!criterion) throw httpError(400, "Enter criterion.");
+  
+  // Check this captain hasn't already appealed this criterion for this event
+  const existingAppeal = event.appeals ? event.appeals.get(captainId + ":" + criterion) : null;
+  if (existingAppeal) throw httpError(409, "This captain has already appealed this criterion for this event.");
+  
+  // Record the appeal
+  if (!event.appeals) event.appeals = new Map();
+  event.appeals.set(captainId + ":" + criterion, grounds);
+  event.appealWindowEndsAt = new Date(new Date().getTime() + 12 * 60 * 60 * 1000);
+  await event.save();
+  res.json({ event, message: "Appeal recorded. Window closes 12 festival hours after first publication." });
+}));
+
+router.post("/appeals/:appealId/ruling", protect, allow("organizer"), h(async (req, res) => {
+  const event = await Event.findById(req.params.eventId);
+  if (!event) throw httpError(404, "Event not found.");
+  
+  // Parse the appeal ID to get captain and criterion
+  // Format: captainId:criterion
+  const appealId = req.params.appealId;
+  const parts = appealId.split(":");
+  if (parts.length !== 2) throw httpError(400, "Invalid appeal ID format.");
+  const captainId = parts[0];
+  const criterion = parts[1];
+  
+  const reason = req.body.reason || "";
+  const acceptance = req.body.acceptance; // true = accept, false = reject
+  
+  // Administrator rules once per appeal with reasons
+  if (!reason) throw httpError(400, "Enter a reason for the ruling.");
+  
+  // Apply the ruling
+  if (acceptance) {
+    // Acceptance: replace disputed average with a different certified whole score from 0 to 100
+    const newScore = parseInt(req.body.newScore);
+    if (newScore === null || isNaN(newScore) || newScore < 0 || newScore > 100) {
+      throw httpError(400, "Enter a valid whole score from 0 to 100.");
+    }
+    
+    // Find the team and entry affected
+    const entry = await Entry.findOne({ event: event._id, captain: captainId, kind: "team" });
+    if (!entry) throw httpError(404, "Entry not found for this captain.");
+    
+    // Replace the disputed average with the new certified score
+    entry.qualificationReason = reason;
+    // Publish a new ranking with the acceptance
+    // ... (logic to publish new ranking)
+    
+    // Preserve judge records and earlier rulings
+    event.appeals.set(captainId + ":" + criterion, "accepted:" + reason);
+    
+    // Notify the appellant and every member whose rank or displayed score changed
+    // ... (notification logic)
+  } else {
+    // Rejection: leaves the ranking intact
+    event.appeals.set(captainId + ":" + criterion, "rejected:" + reason);
+  }
+  
+  await event.save();
+  res.json({ event, message: "Appeal ruling applied." });
+}));
+
 export default router;

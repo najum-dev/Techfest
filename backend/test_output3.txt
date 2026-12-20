@@ -1,0 +1,180 @@
+
+> festival-backend@1.0.0 test
+> node src/seed.js && node --test tests/step1.test.js
+
+(node:11288) [MONGOOSE] Warning: Duplicate schema index on {"email":1} found. This is often due to declaring an index using both "index: true" and "schema.index()". Please remove the duplicate index definition.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:11288) [MONGOOSE] Warning: Duplicate schema index on {"code":1} found. This is often due to declaring an index using both "index: true" and "schema.index()". Please remove the duplicate index definition.
+Seed completed. Admin: admin@festival.test
+TAP version 13
+# Subtest: Step 1 requirement API checks
+    # Subtest: Sentence 1 — participants enter workshops individually and competitions as teams
+    ok 1 - Sentence 1 — participants enter workshops individually and competitions as teams
+      ---
+      duration_ms: 17636.7106
+      type: 'test'
+      ...
+    # Subtest: Sentence 2 — each entry occupies one place in its event
+    ok 2 - Sentence 2 — each entry occupies one place in its event
+      ---
+      duration_ms: 6632.3093
+      type: 'test'
+      ...
+    # Subtest: Sentence 3 — see vacancies/queue/status, request/join waiting, review confirmations and allowance
+    ok 3 - Sentence 3 — see vacancies/queue/status, request/join waiting, review confirmations and allowance
+      ---
+      duration_ms: 93072.946
+      type: 'test'
+      ...
+    # Subtest: Sentence 6 — waiting consumes no allowance
+    ok 4 - Sentence 6 — waiting consumes no allowance
+      ---
+      duration_ms: 34720.9327
+      type: 'test'
+      ...
+    # Subtest: Sentence 4 — up to 3 confirmed entries including closed events; free 4th place declined
+    ok 5 - Sentence 4 — up to 3 confirmed entries including closed events; free 4th place declined
+      ---
+      duration_ms: 40840.3807
+      type: 'test'
+      ...
+    # Subtest: Sentence 5 — full event stays open for waiting requests until closing, then expires/rejects
+    ok 6 - Sentence 5 — full event stays open for waiting requests until closing, then expires/rejects
+      ---
+      duration_ms: 13165.7267
+      type: 'test'
+      ...
+    # Subtest: Withdrawn status — withdrawal releases the confirmed place and allowance across views
+    ok 7 - Withdrawn status — withdrawal releases the confirmed place and allowance across views
+      ---
+      duration_ms: 22256.5416
+      type: 'test'
+      ...
+# p3 starting allowance: used=2 remaining=1
+# 4th request status: 201 message: "Place confirmed."
+    # Subtest: Sentence 7 — allowance = confirmed entries only, including Closed events
+    not ok 8 - Sentence 7 — allowance = confirmed entries only, including Closed events
+      ---
+      duration_ms: 12730.9841
+      type: 'test'
+      location: 'D:\\university-technology-festival\\university-tech-festival\\backend\\tests\\step1.test.js:664:11'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        + actual - expected
+        
+        + 'Confirmed'
+        - 'None'
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'None'
+      actual: 'Confirmed'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file:///D:/university-technology-festival/university-tech-festival/backend/tests/step1.test.js:682:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (file:///D:/university-technology-festival/university-tech-festival/backend/tests/step1.test.js:664:3)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: Sentence 8 — workshop: 3 confirmed declines free place; full event still waits
+    not ok 9 - Sentence 8 — workshop: 3 confirmed declines free place; full event still waits
+      ---
+      duration_ms: 386.6682
+      type: 'test'
+      location: 'D:\\university-technology-festival\\university-tech-festival\\backend\\tests\\step1.test.js:701:11'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        undefined !== 201
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 201
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file:///D:/university-technology-festival/university-tech-festival/backend/tests/step1.test.js:711:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (file:///D:/university-technology-festival/university-tech-festival/backend/tests/step1.test.js:701:3)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: Sentence 9 — team confirmed entry adds 1 to every member's allowance
+    not ok 10 - Sentence 9 — team confirmed entry adds 1 to every member's allowance
+      ---
+      duration_ms: 1579.9993
+      type: 'test'
+      location: 'D:\\university-technology-festival\\university-tech-festival\\backend\\tests\\step1.test.js:738:11'
+      failureType: 'testCodeFailure'
+      error: |-
+        Only the captain can do this.
+        
+        403 !== 201
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 201
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file:///D:/university-technology-festival/university-tech-festival/backend/tests/step1.test.js:755:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (file:///D:/university-technology-festival/university-tech-festival/backend/tests/step1.test.js:738:3)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: Sentence 10 — waiting entries never count against allowance, blocked member reported
+    not ok 11 - Sentence 10 — waiting entries never count against allowance, blocked member reported
+      ---
+      duration_ms: 348.2367
+      type: 'test'
+      location: 'D:\\university-technology-festival\\university-tech-festival\\backend\\tests\\step1.test.js:791:11'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        undefined !== 201
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 201
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file:///D:/university-technology-festival/university-tech-festival/backend/tests/step1.test.js:806:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (file:///D:/university-technology-festival/university-tech-festival/backend/tests/step1.test.js:791:3)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    1..11
+not ok 1 - Step 1 requirement API checks
+  ---
+  duration_ms: 267903.3427
+  type: 'test'
+  location: 'D:\\university-technology-festival\\university-tech-festival\\backend\\tests\\step1.test.js:34:1'
+  failureType: 'subtestsFailed'
+  error: '4 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 12
+# suites 0
+# pass 7
+# fail 5
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 268114.4039
+npm error Lifecycle script `test` failed with error:
+npm error code 1
+npm error path D:\university-technology-festival\university-tech-festival\backend
+npm error workspace festival-backend@1.0.0
+npm error location D:\university-technology-festival\university-tech-festival\backend
+npm error command failed
+npm error command C:\WINDOWS\system32\cmd.exe /d /s /c node src/seed.js && node --test tests/step1.test.js

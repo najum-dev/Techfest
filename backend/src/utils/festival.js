@@ -12,6 +12,12 @@ export function eventState(event, clock) {
   if (+clock < +event.closingAt) return "Open";
   return "Closed";
 }
+export function eventAllocationState(event) {
+  if (!event.published) return "Draft";
+  // An event awaiting allocation (no venue/day scheduled yet) is "Unscheduled"
+  if (!event.venue || !event.day) return "Unscheduled";
+  return eventState(event, new Date());
+}
 export function asPublicEvent(event, clock) {
   const value = event.toObject ? event.toObject() : event;
   return {

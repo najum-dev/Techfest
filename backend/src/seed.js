@@ -72,6 +72,7 @@ const sample = [
   ["IOT302", "Internet of Things Demo", "Demonstrate a working IoT model.", "Competition", 8, 3000, "08T09:00", "14T17:00", org1, true],
   ["GAME401", "Game Jam", "Design and present a playable game.", "Competition", 20, 500, "09T09:00", "14T18:00", org2, false],
 ];
+const dayMap = { '01': 'Day 1', '02': 'Day 1', '03': 'Day 1', '04': 'Day 1', '05': 'Day 2', '06': 'Day 2', '07': 'Day 2', '08': 'Day 2', '09': 'Day 3', };
 for (const [
   code,
   title,
@@ -83,12 +84,22 @@ for (const [
   close,
   owner,
   published,
-] of sample)
+] of sample) {
+  const openMatch = open.match(/(\d+)T/);
+  const closeMatch = close.match(/(\d+)T/);
+  const dayNum = openMatch ? openMatch[1] : '01';
+  const startTime = openMatch ? open.match(/T(\d+):00/)[1] + ':00' : '09:00';
+  const endTime = closeMatch ? close.match(/T(\d+):00/)[1] + ':00' : '17:00';
   await Event.create({
     code,
     title,
     description,
     format,
+    name: title,
+    venue: `Venue ${code.slice(0, 3)}`,
+    day: dayMap[dayNum] || `Day ${dayNum}`,
+    startTime,
+    endTime,
     capacity,
     fee,
     openingAt: at(open),
@@ -96,5 +107,6 @@ for (const [
     owner: owner._id,
     published,
   });
+}
 console.log("Seed completed. Admin:", admin.email);
 await mongoose.disconnect();
